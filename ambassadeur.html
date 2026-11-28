@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invitation ambassadeur — UNEEK</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,300;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300;1,400&display=swap" rel="stylesheet">
+<style>
+:root{--black:#0A0A0A;--white:#FAFAFA;--gray-100:#F5F5F5;--gray-200:#E5E5E5;--gray-300:#D4D4D4;--gray-400:#A3A3A3;--gray-500:#737373;--gray-600:#525252;--gray-700:#404040;--gray-800:#262626;--gradient:linear-gradient(135deg,#1a1a1a,#5a5a5a);--font-display:'Urbanist',sans-serif;--font-body:'DM Sans',sans-serif;--ease:cubic-bezier(0.16,1,0.3,1);--radius:14px;--radius-sm:10px;--radius-lg:20px;}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--white);color:var(--black);font-family:var(--font-body);-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+a,button,input,select,textarea{-webkit-tap-highlight-color:transparent;color:inherit;font-family:inherit;}
+a{text-decoration:none;}
+::selection{background:rgba(90,90,90,0.2);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:none;}}
+
+/* NAV */
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:0 clamp(16px,4vw,48px);height:64px;display:flex;align-items:center;justify-content:space-between;background:var(--white);}
+.nav-left{flex:1;}
+.nav-link{font-size:11px;font-weight:500;letter-spacing:0.5px;text-transform:uppercase;color:var(--gray-600);display:inline-flex;align-items:center;gap:6px;position:relative;padding:4px 0;transition:color 0.3s;}
+.nav-link:hover{color:var(--black);}
+.nav-link::after{content:'';position:absolute;bottom:0;left:0;width:0;height:1.5px;background:var(--black);transition:width 0.3s var(--ease);}
+.nav-link:hover::after{width:100%;}
+.nav-logo{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;}
+.nav-right{flex:1;display:flex;justify-content:flex-end;}
+
+/* BUTTONS */
+.btn{font-family:var(--font-body);font-size:13px;font-weight:500;letter-spacing:1px;text-transform:uppercase;padding:16px 36px;border:none;cursor:pointer;transition:all 0.3s var(--ease);display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:var(--radius);}
+.btn-primary{background:var(--white);color:var(--black);}
+.btn-primary:hover{background:var(--gray-200);transform:translateY(-2px);}
+.btn-dark{background:var(--black);color:var(--white);}
+.btn-dark:hover{background:var(--gray-800);transform:translateY(-2px);}
+.btn-ghost{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,0.25);}
+.btn-ghost:hover{border-color:var(--white);transform:translateY(-2px);}
+.btn-outline{background:transparent;color:var(--black);border:1px solid var(--gray-300);}
+.btn-outline:hover{border-color:var(--black);}
+.btn-sm{padding:10px 20px;font-size:11px;}
+
+/* HERO */
+.hero{display:flex;flex-direction:column;justify-content:center;padding:clamp(120px,16vh,180px) clamp(24px,5vw,64px) clamp(64px,10vh,112px);position:relative;overflow:hidden;background:var(--black);color:var(--white);}
+.hero-star{position:absolute;right:-8vw;top:50%;transform:translateY(-50%);width:min(70vw,760px);opacity:0.06;pointer-events:none;}
+.hero-content{position:relative;z-index:2;max-width:1240px;}
+.hero-tag{display:inline-flex;align-items:center;gap:10px;font-size:11px;font-weight:500;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,0.55);margin-bottom:28px;padding:8px 16px;border:1px solid rgba(255,255,255,0.12);border-radius:50px;animation:fadeUp 0.8s var(--ease) 0.2s both;}
+.hero-tag .dot{width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,0.12);}
+.hero-title{font-family:var(--font-display);font-size:clamp(48px,8.2vw,124px);font-weight:800;line-height:0.95;letter-spacing:-3px;margin-bottom:28px;animation:fadeUp 0.8s var(--ease) 0.4s both;}
+.hero-title .muted{color:rgba(255,255,255,0.35);}
+.hero-subtitle{font-size:clamp(15px,2vw,18px);font-weight:300;color:rgba(255,255,255,0.6);max-width:540px;line-height:1.6;margin-bottom:40px;animation:fadeUp 0.8s var(--ease) 0.6s both;}
+.hero-cta{display:flex;gap:16px;flex-wrap:wrap;animation:fadeUp 0.8s var(--ease) 0.8s both;}
+.hero-places{margin-top:48px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;animation:fadeUp 0.8s var(--ease) 1s both;}
+.stars{display:flex;gap:8px;}
+.stars svg{width:22px;height:22px;}
+.hero-places-text{font-size:13px;color:rgba(255,255,255,0.5);font-weight:300;}
+.hero-places-text strong{color:#fff;font-weight:500;}
+
+/* SECTIONS */
+.section{padding:clamp(64px,9vw,120px) clamp(16px,4vw,48px);}
+.wrap{max-width:1120px;margin:0 auto;}
+.eyebrow{font-size:11px;font-weight:500;letter-spacing:3px;text-transform:uppercase;color:var(--gray-400);margin-bottom:16px;}
+.section-title{font-family:var(--font-display);font-size:clamp(30px,4.4vw,52px);font-weight:700;letter-spacing:-1px;line-height:1.05;}
+.section-lead{font-size:clamp(15px,1.8vw,18px);color:var(--gray-500);font-weight:300;line-height:1.7;max-width:620px;margin-top:20px;}
+
+/* VIDEO */
+.video-section{padding-top:clamp(48px,6vw,80px);}
+.video-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:32px;}
+.video-frame{position:relative;aspect-ratio:16/9;border-radius:var(--radius-lg);overflow:hidden;background:var(--gray-100);}
+.video-frame video{width:100%;height:100%;object-fit:cover;display:block;}
+.video-placeholder{position:absolute;inset:0;transition:opacity 0.4s var(--ease);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(circle at 30% 20%,#2a2a2a,#0A0A0A 70%);}
+.play{width:84px;height:84px;border-radius:50%;background:#0A0A0A;box-shadow:0 12px 32px rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center;transition:transform 0.4s var(--ease);}
+.video-frame:hover .play{transform:scale(1.08);}
+.video-placeholder p{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.5);}
+.video-duration{position:absolute;bottom:20px;left:20px;font-size:12px;padding:6px 12px;border-radius:50px;background:rgba(10,10,10,0.6);backdrop-filter:blur(8px);}
+
+/* WHY HOW */
+.story{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:48px;}
+.story-card{background:var(--gray-100);border-radius:var(--radius-lg);padding:clamp(28px,4vw,48px);}
+.story-card.dark{background:var(--black);color:var(--white);}
+.story-num{font-family:var(--font-display);font-size:13px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--gray-400);margin-bottom:28px;}
+.story-card.dark .story-num{color:rgba(255,255,255,0.4);}
+.story-title{font-family:var(--font-display);font-size:clamp(22px,2.6vw,30px);font-weight:700;letter-spacing:-0.5px;line-height:1.15;margin-bottom:16px;}
+.story-text{font-size:15px;line-height:1.75;font-weight:300;color:var(--gray-600);}
+.story-card.dark .story-text{color:rgba(255,255,255,0.6);}
+.story-text em{font-style:normal;color:var(--black);font-weight:500;}
+.story-card.dark .story-text em{color:#fff;}
+
+/* PERKS */
+.perks-section{background:var(--black);color:var(--white);}
+.perks-section .eyebrow{color:rgba(255,255,255,0.4);}
+.perks-section .section-lead{color:rgba(255,255,255,0.5);}
+.perks{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:56px;}
+.perk{border:1px solid rgba(255,255,255,0.08);border-radius:var(--radius-lg);padding:32px;transition:all 0.4s var(--ease);background:rgba(255,255,255,0.02);}
+.perk:hover{border-color:rgba(255,255,255,0.25);transform:translateY(-4px);background:rgba(255,255,255,0.04);}
+.perk-icon{width:44px;height:44px;border-radius:12px;background:#fff;color:var(--black);display:flex;align-items:center;justify-content:center;margin-bottom:28px;}
+.perk-title{font-family:var(--font-display);font-size:20px;font-weight:700;margin-bottom:10px;letter-spacing:-0.3px;}
+.perk-text{font-size:14px;line-height:1.65;color:rgba(255,255,255,0.5);font-weight:300;}
+.perk-badge{display:inline-block;margin-top:16px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;padding:5px 10px;border-radius:50px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.75);}
+
+/* STEPS */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:56px;counter-reset:step;}
+.step{position:relative;padding-top:28px;border-top:1px solid var(--gray-200);}
+.step-n{font-family:var(--font-display);font-size:56px;font-weight:800;letter-spacing:-2px;line-height:1;color:var(--gray-200);margin-bottom:16px;}
+.step-title{font-family:var(--font-display);font-size:20px;font-weight:700;margin-bottom:8px;}
+.step-text{font-size:14px;line-height:1.7;color:var(--gray-500);font-weight:300;}
+
+/* FAQ */
+.faq{margin-top:48px;border-top:1px solid var(--gray-200);}
+.faq details{border-bottom:1px solid var(--gray-200);}
+.faq summary{list-style:none;cursor:pointer;padding:24px 0;display:flex;justify-content:space-between;align-items:center;gap:24px;font-family:var(--font-display);font-size:clamp(17px,2vw,20px);font-weight:600;}
+.faq summary::-webkit-details-marker{display:none;}
+.faq summary .plus{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--gray-300);display:flex;align-items:center;justify-content:center;transition:transform 0.3s var(--ease);}
+.faq details[open] summary .plus{transform:rotate(45deg);background:var(--black);color:#fff;border-color:var(--black);}
+.faq .answer{padding:0 0 24px;font-size:15px;line-height:1.75;color:var(--gray-500);font-weight:300;max-width:720px;}
+
+/* LEAD FORM */
+.lead-section{background:var(--gray-100);}
+.lead{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(32px,5vw,72px);align-items:start;}
+.contact-list{margin-top:40px;display:flex;flex-direction:column;gap:12px;}
+.contact-item{display:flex;align-items:center;gap:16px;padding:16px 20px;background:#fff;border-radius:var(--radius);transition:all 0.3s var(--ease);border:1px solid transparent;}
+.contact-item:hover{border-color:var(--gray-300);transform:translateX(4px);}
+.contact-ico{width:40px;height:40px;border-radius:10px;background:var(--black);color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.contact-label{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gray-400);}
+.contact-value{font-family:var(--font-display);font-size:16px;font-weight:600;}
+.axel{display:flex;align-items:center;gap:16px;margin-top:32px;}
+.axel-avatar{width:56px;height:56px;border-radius:50%;background:var(--gradient);display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--font-display);font-weight:800;font-size:20px;}
+.axel-name{font-family:var(--font-display);font-weight:700;font-size:17px;}
+.axel-role{font-size:13px;color:var(--gray-500);font-weight:300;}
+
+.form-card{background:#fff;border-radius:var(--radius-lg);padding:clamp(24px,4vw,44px);box-shadow:0 1px 0 rgba(0,0,0,0.03),0 24px 60px -30px rgba(0,0,0,0.18);}
+.form-title{font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:-0.5px;margin-bottom:6px;}
+.form-sub{font-size:14px;color:var(--gray-500);font-weight:300;margin-bottom:28px;}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px;}
+.choice-card{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--gray-200);border-radius:var(--radius);}
+.choice input{position:absolute;opacity:0;pointer-events:none;}
+.choice label{display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--gray-200);border-radius:var(--radius);cursor:pointer;transition:all 0.25s var(--ease);height:100%;}
+.choice label:hover{border-color:var(--gray-400);}
+.choice-title{font-family:var(--font-display);font-weight:700;font-size:15px;}
+.choice-desc{font-size:12px;color:var(--gray-500);font-weight:300;line-height:1.4;}
+.choice input:checked + label{background:var(--black);color:#fff;border-color:var(--black);}
+.choice input:checked + label .choice-desc{color:rgba(255,255,255,0.6);}
+.choice input:focus-visible + label{outline:2px solid var(--black);outline-offset:2px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--gray-500);margin-bottom:8px;font-weight:500;}
+.field input,.field textarea{width:100%;padding:14px 16px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);font-size:15px;background:var(--white);outline:none;transition:border-color 0.2s;}
+.field input:focus,.field textarea:focus{border-color:var(--black);background:#fff;}
+.field textarea{resize:vertical;min-height:96px;}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.form-card .btn{width:100%;margin-top:4px;}
+.form-note{font-size:12px;color:var(--gray-400);text-align:center;margin-top:14px;font-weight:300;}
+.form-success{display:none;text-align:center;padding:32px 8px;}
+.form-success.show{display:block;animation:fadeUp 0.6s var(--ease) both;}
+.form-success svg{margin-bottom:20px;}
+.form-success h3{font-family:var(--font-display);font-size:26px;font-weight:800;letter-spacing:-0.5px;margin-bottom:10px;}
+.form-success p{color:var(--gray-500);font-weight:300;line-height:1.6;}
+
+/* CLOSING */
+.closing{background:var(--black);color:#fff;text-align:center;padding:clamp(72px,10vw,128px) clamp(16px,4vw,48px);}
+.closing-quote{font-family:var(--font-display);font-size:clamp(30px,5vw,60px);font-weight:700;letter-spacing:-1px;line-height:1.12;max-width:860px;margin:0 auto 40px;}
+.closing-quote .muted{color:rgba(255,255,255,0.35);}
+
+/* FOOTER */
+.footer{background:var(--black);color:rgba(255,255,255,0.3);padding:24px clamp(16px,4vw,48px);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12px;font-weight:300;border-top:1px solid rgba(255,255,255,0.06);}
+.footer-brand{display:flex;align-items:center;gap:8px;color:#fff;font-family:var(--font-display);font-weight:800;font-size:15px;}
+
+/* STICKY MOBILE CTA */
+.sticky-cta{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:none;transform:translateY(120%);transition:transform 0.5s var(--ease);}
+.sticky-cta.show{transform:none;}
+.sticky-cta .btn{width:100%;box-shadow:0 12px 32px rgba(0,0,0,0.25);}
+
+/* REVEAL */
+.reveal{opacity:0;transform:translateY(24px);transition:opacity 0.8s var(--ease),transform 0.8s var(--ease);}
+.reveal.in{opacity:1;transform:none;}
+
+@media (max-width:900px){
+  .story,.lead{grid-template-columns:1fr;}
+  .perks{grid-template-columns:1fr 1fr;}
+  .steps{grid-template-columns:1fr;gap:8px;}
+}
+@media (max-width:600px){
+  .perks{grid-template-columns:1fr;}
+  .choices,.row{grid-template-columns:1fr;}
+  .sticky-cta{display:block;}
+  .hero-cta .btn{width:100%;}
+  .footer{justify-content:center;text-align:center;}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}.reveal{opacity:1;transform:none;}}
+</style>
+</head>
+<body>
+
+<!-- Le logo étoile UNEEK, réutilisé partout -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="star" viewBox="163 276 484 460"><path d="M 405 276 L 461.9 451.7 L 646.1 451.7 L 497.1 560.3 L 554 735.8 L 405 627.3 L 256 735.8 L 312.9 560.3 L 163.9 451.7 L 348.1 451.7 Z"/></symbol>
+</svg>
+
+<nav class="nav">
+  <div class="nav-left"><a class="nav-link" href="https://uneek.store" target="_blank" rel="noopener" data-track="site_visit">Voir le site<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></a></div>
+  <a class="nav-logo" href="https://uneek.store" aria-label="UNEEK">
+    <svg width="36" height="36" fill="#0A0A0A"><use href="#star"/></svg>
+  </a>
+  <div class="nav-right"><a href="mailto:contact@uneek.store" id="nav-reply" class="btn btn-dark btn-sm" data-track="cta_nav_mail">Répondre</a></div>
+</nav>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="hero-content">
+    <h1 class="hero-title" lang="en">The future belongs<br><span class="muted">to those who create.</span></h1>
+    <p class="hero-subtitle">UNEEK réunit des créateurs motivés au même endroit. Pour le lancement, j'ai sélectionné quelques marques pour devenir ambassadrices, avec des avantages fixés à vie.</p>
+    <div class="hero-cta">
+      <a href="#video" class="btn btn-primary" data-track="cta_video">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Voir la vidéo
+      </a>
+      <a href="#rejoindre" class="btn btn-ghost" data-track="cta_hero">Je veux ma place</a>
+    </div>
+    <div class="hero-places">
+      <div class="stars" id="stars" aria-hidden="true"></div>
+      <div class="hero-places-text"><strong><span id="places-left">4</span> places sur <span id="places-total">5</span></strong> encore disponibles</div>
+    </div>
+  </div>
+</header>
+
+<!-- VIDEO -->
+<section class="section video-section" id="video">
+  <div class="wrap">
+    <div class="video-head reveal">
+      <div>
+        <div class="eyebrow">En 40 secondes</div>
+        <h2 class="section-title">Tout ce qu'il faut savoir.</h2>
+      </div>
+    </div>
+    <div class="video-frame reveal" id="video-frame">
+      <video id="video-player" controls playsinline preload="metadata"></video>
+    </div>
+  </div>
+</section>
+
+<!-- WHY / HOW -->
+<section class="section" style="padding-top:clamp(32px,4vw,48px)">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Pourquoi UNEEK</div>
+      <h2 class="section-title">Les bonnes marques et les bons clients<br>passent à côté les uns des autres.</h2>
+    </div>
+    <div class="story">
+      <div class="story-card reveal">
+        <div class="story-num">01 — Le problème</div>
+        <h3 class="story-title">Des pièces incroyables, invisibles.</h3>
+        <p class="story-text">C'est l'algorithme qui décide qui vous voit. Et ceux qui veulent s'habiller en marques indé ne savent pas où regarder : <em>aucun endroit ne les répertorie</em>, et difficile de distinguer les vraies marques des arnaques.</p>
+      </div>
+      <div class="story-card dark reveal">
+        <div class="story-num">02 — La réponse</div>
+        <h3 class="story-title">Un repère pour les marques indépendantes.</h3>
+        <p class="story-text">Je sélectionne des <em>créateurs motivés</em>, un par un, et je les réunis sur uneek.store. Chaque marque est vérifiée, les frais de port sont plus légers, et chaque marque profite du public des autres. <em>Plus qu'une boutique, un mouvement.</em></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PERKS -->
+<section class="section perks-section">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Le statut ambassadeur</div>
+      <h2 class="section-title">Un canal de vente gratuit.<br>Des avantages fixés à vie.</h2>
+      <p class="section-lead">Ce que reçoivent les marques ambassadrices aujourd'hui, les marques qui arriveront plus tard ne pourront plus l'avoir.</p>
+    </div>
+    <div class="perks">
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+        <h3 class="perk-title">Commission gelée à vie</h3>
+        <p class="perk-text">Votre taux est fixé le jour où vous entrez. Il ne bougera jamais, même quand UNEEK grandira.</p>
+        <span class="perk-badge">Ambassadeurs uniquement</span>
+      </div>
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" fill="currentColor"><use href="#star"/></svg></div>
+        <h3 class="perk-title">Mise en avant sur le site</h3>
+        <p class="perk-text">Votre marque est présentée parmi les ambassadrices, aux places que les autres marques ne peuvent pas acheter.</p>
+        <span class="perk-badge">Ambassadeurs uniquement</span>
+      </div>
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>
+        <h3 class="perk-title">Jamais de fonctionnalité payante</h3>
+        <p class="perk-text">Tout ce que UNEEK proposera aux marques, vous l'aurez. Sans payer d'option, jamais.</p>
+        <span class="perk-badge">Ambassadeurs uniquement</span>
+      </div>
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+        <h3 class="perk-title">0 frais</h3>
+        <p class="perk-text">Pas de frais d'entrée, pas d'abonnement. Vous ne payez qu'une commission quand vous vendez.</p>
+        <span class="perk-badge">Ambassadeurs uniquement</span>
+      </div>
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg></div>
+        <h3 class="perk-title">Sortie libre</h3>
+        <p class="perk-text">Vous partez quand vous voulez, sans préavis et sans justification.</p>
+      </div>
+      <div class="perk reveal">
+        <div class="perk-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3 class="perk-title">Le statut « Ambassadeur UNEEK »</h3>
+        <p class="perk-text">Vous faites partie des toutes premières marques du mouvement, et vous pouvez le dire partout.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STEPS -->
+<section class="section">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Et ensuite ?</div>
+      <h2 class="section-title">Trois étapes, et c'est tout.</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-n">01</div>
+        <h3 class="step-title">Vous répondez</h3>
+        <p class="step-text">Un oui, une question ou une envie d'en parler : le formulaire en bas de page prend 30 secondes.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-n">02</div>
+        <h3 class="step-title">On en parle</h3>
+        <p class="step-text">Je vous appelle ou on s'écrit. Je réponds à tout, et on vérifie ensemble que UNEEK vous correspond.</p>
+      </div>
+      <div class="step reveal">
+        <div class="step-n">03</div>
+        <h3 class="step-title">Votre boutique est en ligne</h3>
+        <p class="step-text">Vos pièces arrivent sur uneek.store, avec votre statut d'ambassadeur. Vos avantages sont fixés pour toujours.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" style="padding-top:0">
+  <div class="wrap">
+    <div class="reveal">
+      <div class="eyebrow">Questions fréquentes</div>
+      <h2 class="section-title">Ce que vous vous demandez sûrement.</h2>
+    </div>
+    <div class="faq reveal">
+      <details>
+        <summary>Combien ça coûte ?<span class="plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="answer">Rien pour entrer, rien chaque mois. UNEEK prend uniquement une commission sur les pièces vendues, et pour les ambassadeurs, ce taux est gelé à vie.<br><br>Plus tard, si tout se passe bien, des abonnements arriveront sûrement pour les marques. Pas pour vous : en tant qu'ambassadeur, vous n'aurez jamais rien de tout ça à payer.</div>
+      </details>
+      <details>
+        <summary>Et si je change d'avis ?<span class="plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="answer">Vous partez quand vous voulez, sans préavis, sans pénalité et sans rien à rembourser.<br><br>UNEEK est en phase de lancement, et je ne veux pas que vous vous sentiez engagés dans quelque chose qui ne vous convient pas. C'est ma façon de vous montrer ma bonne foi, et que vous pouvez me faire confiance : si un jour UNEEK ne vous apporte plus rien, vous êtes libres de partir. Même si j'espère évidemment que ça n'arrivera pas.</div>
+      </details>
+      <details>
+        <summary>Pourquoi ma marque ?<span class="plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="answer">Parce que je l'ai choisie. J'ai regardé vos pièces, votre boutique et vos réseaux, et j'y ai vu une marque sérieuse, avec une vraie identité. C'est exactement ce que UNEEK veut réunir.</div>
+      </details>
+      <details>
+        <summary>UNEEK, c'est qui ?<span class="plus"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></summary>
+        <div class="answer">UNEEK est un label de mode indépendante et une marketplace en ligne : on sélectionne des marques et on les distribue sur uneek.store.<br><br>Et à terme, si c'est possible, on aimerait aller plus loin : financer la production de certaines collections exclusives, disponibles uniquement sur UNEEK. Exactement comme un label de musique le fait avec ses artistes.<br><br>On est en pleine phase de lancement : tout n'est pas encore aussi parfait que je le voudrais, mais ça avance chaque semaine. Se lancer prend du temps, et c'est justement pour ça que je cherche des marques prêtes à construire UNEEK avec moi.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- LEAD -->
+<section class="section lead-section" id="rejoindre">
+  <div class="wrap lead">
+    <div class="reveal">
+      <div class="eyebrow">Votre réponse</div>
+      <h2 class="section-title">Un mot suffit.</h2>
+      <p class="section-lead">Oui, une question, un appel, ou même « pas pour nous » : votre avis de créateurs m'intéresse dans tous les cas.</p>
+      <div class="contact-list">
+        <a class="contact-item" href="mailto:contact@uneek.store" data-track="contact_email">
+          <span class="contact-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/></svg></span>
+          <span><span class="contact-label">E-mail</span><br><span class="contact-value">contact@uneek.store</span></span>
+        </a>
+        <a class="contact-item" href="https://wa.me/32493983385" target="_blank" rel="noopener" data-track="contact_whatsapp">
+          <span class="contact-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></span>
+          <span><span class="contact-label">Téléphone · WhatsApp</span><br><span class="contact-value">+32 493 98 33 85</span></span>
+        </a>
+        <a class="contact-item" href="https://instagram.com/uneek.label" target="_blank" rel="noopener" data-track="contact_instagram">
+          <span class="contact-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="0.5" fill="currentColor"/></svg></span>
+          <span><span class="contact-label">Instagram</span><br><span class="contact-value">@uneek.label</span></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="form-card reveal">
+      <div class="form-title">Alors, <span data-brand>vous</span> en êtes ?</div>
+      <div class="form-sub">Partant, une question, un appel ou même un non : un simple mail suffit.</div>
+      <div class="choices">
+        <div class="choice-card"><span class="choice-title">Je suis partant</span><span class="choice-desc">Je veux ma place d'ambassadeur</span></div>
+        <div class="choice-card"><span class="choice-title">On s'appelle</span><span class="choice-desc">Je préfère en parler de vive voix</span></div>
+        <div class="choice-card"><span class="choice-title">J'ai une question</span><span class="choice-desc">Avant de me décider</span></div>
+        <div class="choice-card"><span class="choice-title">Pas pour nous</span><span class="choice-desc">Mais voici mon avis</span></div>
+      </div>
+      <a href="mailto:contact@uneek.store" class="btn btn-dark" id="f-submit" data-track="lead_mail">Envoyer ma réponse
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+      <div class="form-note">Votre messagerie s'ouvre avec mon adresse : contact@uneek.store</div>
+    </div>
+  </div>
+</section>
+
+<!-- CLOSING -->
+<section class="closing">
+  <p class="closing-quote">On ne rejoint un lancement qu'une seule fois.</p>
+  <a href="#rejoindre" class="btn btn-primary" data-track="cta_closing">Je veux ma place</a>
+</section>
+
+<footer class="footer">
+  <div class="footer-brand"><svg width="18" height="18" fill="#fff"><use href="#star"/></svg>Uneek</div>
+  <div>© 2026 UNEEK · uneek.store · @uneek.label</div>
+</footer>
+
+<div class="sticky-cta" id="sticky-cta"><a href="#rejoindre" class="btn btn-dark" data-track="cta_sticky">Je veux ma place</a></div>
+
+<script>
+/* ===== Réglages ===== */
+const PLACES_TOTAL = 5;
+const PLACES_LEFT = 4;
+// Chaque marque reçoit son propre lien : uneek.store/ambassadeur.html?m=testify
+// (plus tard, cette liste viendra de Supabase)
+const BRANDS = {
+  'testify': 'Testify'
+};
+
+/* ===== Marque ===== */
+const params = new URLSearchParams(location.search);
+const slug = (params.get('m') || location.pathname.split('/ambassadeur/')[1] || location.hash.slice(1) || '').toLowerCase().replace(/[^a-z0-9-]/g,'');
+const brandName = BRANDS[slug] || '';
+if (brandName) {
+  document.querySelectorAll('[data-brand]').forEach(el => el.textContent = brandName);
+  document.title = 'Invitation ambassadeur — ' + brandName + ' × UNEEK';
+}
+
+/* ===== Langue ===== */
+// Le lien du mail fixe la langue (&lang=en). Sans précision : français.
+const LANG = (params.get('lang') || 'fr').toLowerCase() === 'en' ? 'en' : 'fr';
+
+/* ===== Suivi : qui a ouvert la page, et jusqu'où ===== */
+// Réutilise le suivi des visites du site (api/events.js → table site_visits),
+// visible dans l'admin, bloc « En direct ». Ni IP, ni compte : comme le reste du site.
+// Une ligne par visite ; elle garde l'étape la plus avancée atteinte.
+const SESSION = (() => { const c = 'abcdefghijklmnopqrstuvwxyz0123456789'; let r = 'amb-'; for (let i = 0; i < 24; i++) r += c[Math.floor(Math.random() * c.length)]; return r; })();
+const ETAPES = {
+  visit: [1, 'page ouverte'],
+  scroll_50: [2, 'a lu la moitié'], scroll_90: [2, 'a lu la moitié'],
+  video_play: [3, 'vidéo lancée'], video_50: [4, 'vidéo vue à moitié'], video_end: [5, 'vidéo vue en entier'],
+  cta_nav_mail: [6, 'a cliqué pour écrire'], lead_mail: [6, 'a cliqué pour écrire'],
+  contact_email: [6, 'a cliqué pour écrire'], contact_whatsapp: [6, 'a cliqué sur WhatsApp']
+};
+let etapeMax = 0;
+function envoyer(corps) {
+  const txt = JSON.stringify(corps);
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon('/api/events', txt)) return;
+    fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: txt, keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+function track(event) {
+  const e = ETAPES[event];
+  if (!e || e[0] <= etapeMax) return;
+  etapeMax = e[0];
+  const detail = ((brandName || 'sans marque') + (LANG === 'en' ? ' (EN)' : '') + ' · ' + e[1]).slice(0, 60);
+  if (e[0] === 1) envoyer({ type: 'visite', session: SESSION, entree: 'ambassadeur', source: document.referrer || '', detail });
+  else envoyer({ type: 'page', session: SESSION, pages: e[0] + 1, page: 'ambassadeur', detail });
+}
+document.querySelectorAll('[data-track]').forEach(el => el.addEventListener('click', () => track(el.dataset.track)));
+// Profondeur de lecture : 50 % et 90 % de la page
+const depthSent = {};
+addEventListener('scroll', () => {
+  const p = (scrollY + innerHeight) / document.body.scrollHeight;
+  [0.5, 0.9].forEach(d => { if (p >= d && !depthSent[d]) { depthSent[d] = 1; track('scroll_' + Math.round(d * 100)); } });
+}, { passive: true });
+
+/* ===== Places ===== */
+document.getElementById('places-left').textContent = PLACES_LEFT;
+document.getElementById('places-total').textContent = PLACES_TOTAL;
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < PLACES_TOTAL; i++) {
+  const taken = i < PLACES_TOTAL - PLACES_LEFT;
+  starsEl.insertAdjacentHTML('beforeend', `<svg fill="${taken ? '#fff' : 'none'}" stroke="#fff" stroke-width="${taken ? 0 : 18}" stroke-opacity="0.45"><use href="#star"/></svg>`);
+}
+
+/* ===== Vidéo ===== */
+const VIDEOS = {
+  fr: { src: '/uneek-ambassadeur-fr.mp4', poster: '/uneek-ambassadeur-fr.jpg' },
+  en: { src: '/uneek-ambassadeur-en.mp4', poster: '/uneek-ambassadeur-en.jpg' }
+};
+const video = document.getElementById('video-player');
+video.src = VIDEOS[LANG].src;
+video.poster = VIDEOS[LANG].poster;
+const videoSent = {};
+video.addEventListener('play', () => { if (!videoSent.play) { videoSent.play = 1; track('video_play', { lang: LANG }); } });
+video.addEventListener('timeupdate', () => {
+  if (!video.duration) return;
+  const p = video.currentTime / video.duration;
+  if (p >= 0.5 && !videoSent.half) { videoSent.half = 1; track('video_50'); }
+  if (p >= 0.95 && !videoSent.end) { videoSent.end = 1; track('video_end'); }
+});
+
+/* ===== Formulaire ===== */
+/* ===== Réponse par mail ===== */
+const MAIL_TO = 'contact@uneek.store';
+const mailLink = () => 'mailto:' + MAIL_TO + '?subject=' + encodeURIComponent((brandName || 'Ma marque') + ' × UNEEK') + '&body=' + encodeURIComponent('Bonjour Axel,\n\n');
+['nav-reply', 'f-submit'].forEach(id => { document.getElementById(id).href = mailLink(); });
+
+track('visit');
+
+/* ===== Animations et bouton mobile ===== */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+const sticky = document.getElementById('sticky-cta');
+const leadSection = document.getElementById('rejoindre');
+addEventListener('scroll', () => {
+  const r = leadSection.getBoundingClientRect();
+  const inLead = r.top < innerHeight && r.bottom > 0;
+  sticky.classList.toggle('show', scrollY > innerHeight * 0.6 && !inLead);
+}, { passive: true });
+</script>
+</body>
+</html>
