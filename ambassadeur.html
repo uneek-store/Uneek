@@ -164,6 +164,18 @@ a{text-decoration:none;}
 .footer{background:var(--black);color:rgba(255,255,255,0.3);padding:24px clamp(16px,4vw,48px);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12px;font-weight:300;border-top:1px solid rgba(255,255,255,0.06);}
 .footer-brand{display:flex;align-items:center;gap:8px;color:#fff;font-family:var(--font-display);font-weight:800;font-size:15px;}
 
+/* CHOIX DE LA LANGUE */
+.lang-pick{position:fixed;inset:0;z-index:500;background:rgba(10,10,10,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:20px;}
+.lang-pick.show{display:flex;animation:fadeUp 0.5s var(--ease) both;}
+.lang-card{background:var(--white);border-radius:var(--radius-lg);padding:clamp(28px,5vw,44px);max-width:420px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,0.35);}
+.lang-card svg{margin-bottom:20px;}
+.lang-title{font-family:var(--font-display);font-size:24px;font-weight:800;letter-spacing:-0.5px;line-height:1.2;}
+.lang-sub{font-family:var(--font-display);font-size:18px;font-weight:600;color:var(--gray-400);margin:4px 0 28px;}
+.lang-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.lang-buttons .btn{width:100%;padding:16px 12px;}
+.lang-toggle{background:none;border:1px solid var(--gray-300);border-radius:50px;font-size:11px;font-weight:500;letter-spacing:1px;padding:8px 12px;margin-right:10px;cursor:pointer;color:var(--gray-600);transition:all 0.3s;}
+.lang-toggle:hover{border-color:var(--black);color:var(--black);}
+
 /* STICKY MOBILE CTA */
 .sticky-cta{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:none;transform:translateY(120%);transition:transform 0.5s var(--ease);}
 .sticky-cta.show{transform:none;}
@@ -195,12 +207,24 @@ a{text-decoration:none;}
   <symbol id="star" viewBox="163 276 484 460"><path d="M 405 276 L 461.9 451.7 L 646.1 451.7 L 497.1 560.3 L 554 735.8 L 405 627.3 L 256 735.8 L 312.9 560.3 L 163.9 451.7 L 348.1 451.7 Z"/></symbol>
 </svg>
 
+<div class="lang-pick" id="lang-pick" role="dialog" aria-modal="true" aria-labelledby="lang-title" translate="no">
+  <div class="lang-card">
+    <svg width="40" height="40" fill="#0A0A0A"><use href="#star"/></svg>
+    <div class="lang-title" id="lang-title">Choose your language</div>
+    <div class="lang-sub">Choisissez votre langue</div>
+    <div class="lang-buttons">
+      <button type="button" class="btn btn-dark" data-lang="en">English</button>
+      <button type="button" class="btn btn-outline" data-lang="fr">Français</button>
+    </div>
+  </div>
+</div>
+
 <nav class="nav">
   <div class="nav-left"><a class="nav-link" href="https://uneek.store" target="_blank" rel="noopener" data-track="site_visit">Voir le site<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></a></div>
   <a class="nav-logo" href="https://uneek.store" aria-label="UNEEK">
     <svg width="36" height="36" fill="#0A0A0A"><use href="#star"/></svg>
   </a>
-  <div class="nav-right"><a href="mailto:contact@uneek.store" id="nav-reply" class="btn btn-dark btn-sm" data-track="cta_nav_mail">Répondre</a></div>
+  <div class="nav-right"><button type="button" class="lang-toggle" id="lang-toggle" translate="no">FR</button><a href="mailto:contact@uneek.store" id="nav-reply" class="btn btn-dark btn-sm" data-track="cta_nav_mail">Répondre</a></div>
 </nav>
 
 <!-- HERO -->
@@ -317,7 +341,7 @@ a{text-decoration:none;}
       <div class="step reveal">
         <div class="step-n">01</div>
         <h3 class="step-title">Vous répondez</h3>
-        <p class="step-text">Un oui, une question ou une envie d'en parler : le formulaire en bas de page prend 30 secondes.</p>
+        <p class="step-text">Un oui, une question ou une envie d'en parler : un simple mail, en bas de la page.</p>
       </div>
       <div class="step reveal">
         <div class="step-n">02</div>
@@ -421,7 +445,8 @@ const PLACES_LEFT = 4;
 // Chaque marque reçoit son propre lien : uneek.store/ambassadeur.html?m=testify
 // (plus tard, cette liste viendra de Supabase)
 const BRANDS = {
-  'testify': 'Testify'
+  'testify': 'Testify',
+  'talcual': 'Talcual'
 };
 
 /* ===== Marque ===== */
@@ -434,8 +459,123 @@ if (brandName) {
 }
 
 /* ===== Langue ===== */
-// Le lien du mail fixe la langue (&lang=en). Sans précision : français.
-const LANG = (params.get('lang') || 'fr').toLowerCase() === 'en' ? 'en' : 'fr';
+// La page s'ouvre en anglais et demande la langue au visiteur. Son choix est
+// retenu dans ce navigateur. &lang=fr ou &lang=en dans le lien évite la question.
+let LANG = 'en';
+const LANG_LIEN = (params.get('lang') || '').toLowerCase();
+let LANG_MEMO = '';
+try { LANG_MEMO = localStorage.getItem('uneek-ambassadeur-langue') || ''; } catch (e) {}
+
+/* ===== Traduction anglaise ===== */
+// Le français reste la langue source dans le HTML ; en anglais, chaque texte
+// est remplacé à l'affichage. Une phrase française modifiée sans mise à jour
+// de cette liste reste simplement en français.
+const EN = {
+"Voir le site": "See the site",
+"Répondre": "Reply",
+"UNEEK réunit des créateurs motivés au même endroit. Pour le lancement, j'ai sélectionné quelques marques pour devenir ambassadrices, avec des avantages fixés à vie.": "UNEEK brings motivated creators together in one place. For the launch, I've hand-picked a few brands to become ambassadors, with perks locked in for life.",
+"Voir la vidéo": "Watch the video",
+"Je veux ma place": "I want my spot",
+"places sur": "spots out of",
+"encore disponibles": "still available",
+"En 40 secondes": "In 40 seconds",
+"Tout ce qu'il faut savoir.": "Everything you need to know.",
+"Pourquoi UNEEK": "Why UNEEK",
+"Les bonnes marques et les bons clients": "Great brands and the right customers",
+"passent à côté les uns des autres.": "keep missing each other.",
+"01 — Le problème": "01 — The problem",
+"Des pièces incroyables, invisibles.": "Incredible pieces, invisible.",
+"C'est l'algorithme qui décide qui vous voit. Et ceux qui veulent s'habiller en marques indé ne savent pas où regarder :": "The algorithm decides who sees you. And people who want to wear independent brands don't know where to look:",
+"aucun endroit ne les répertorie": "no place lists them",
+", et difficile de distinguer les vraies marques des arnaques.": ", and it's hard to tell real brands from scams.",
+"02 — La réponse": "02 — The answer",
+"Un repère pour les marques indépendantes.": "A home for independent brands.",
+"Je sélectionne des": "I select",
+"créateurs motivés": "motivated creators",
+", un par un, et je les réunis sur uneek.store. Chaque marque est vérifiée, les frais de port sont plus légers, et chaque marque profite du public des autres.": ", one by one, and bring them together on uneek.store. Every brand is verified, shipping is cheaper, and every brand benefits from everyone else's audience.",
+"Plus qu'une boutique, un mouvement.": "More than a shop, a movement.",
+"Le statut ambassadeur": "Ambassador status",
+"Un canal de vente gratuit.": "A free sales channel.",
+"Des avantages fixés à vie.": "Perks locked in for life.",
+"Ce que reçoivent les marques ambassadrices aujourd'hui, les marques qui arriveront plus tard ne pourront plus l'avoir.": "What ambassador brands get today, brands that join later won't be able to get.",
+"Commission gelée à vie": "Commission frozen for life",
+"Votre taux est fixé le jour où vous entrez. Il ne bougera jamais, même quand UNEEK grandira.": "Your rate is set the day you join. It will never change, even as UNEEK grows.",
+"Ambassadeurs uniquement": "Ambassadors only",
+"Mise en avant sur le site": "Featured on the site",
+"Votre marque est présentée parmi les ambassadrices, aux places que les autres marques ne peuvent pas acheter.": "Your brand is showcased among the ambassadors, in spots other brands can't buy.",
+"Jamais de fonctionnalité payante": "Never any paid features",
+"Tout ce que UNEEK proposera aux marques, vous l'aurez. Sans payer d'option, jamais.": "Everything UNEEK offers brands, you'll get. Without ever paying for extras.",
+"0 frais": "Zero fees",
+"Pas de frais d'entrée, pas d'abonnement. Vous ne payez qu'une commission quand vous vendez.": "No sign-up fee, no subscription. You only pay a commission when you sell.",
+"Sortie libre": "Leave anytime",
+"Vous partez quand vous voulez, sans préavis et sans justification.": "You can leave whenever you want, with no notice and no explanation needed.",
+"Le statut « Ambassadeur UNEEK »": "“UNEEK Ambassador” status",
+"Vous faites partie des toutes premières marques du mouvement, et vous pouvez le dire partout.": "You're one of the very first brands in the movement, and you can say so everywhere.",
+"Et ensuite ?": "What's next?",
+"Trois étapes, et c'est tout.": "Three steps, that's it.",
+"Vous répondez": "You reply",
+"Un oui, une question ou une envie d'en parler : un simple mail, en bas de la page.": "A yes, a question or a wish to talk: a simple email, at the bottom of the page.",
+"On en parle": "We talk",
+"Je vous appelle ou on s'écrit. Je réponds à tout, et on vérifie ensemble que UNEEK vous correspond.": "I call you or we write to each other. I answer everything, and we check together that UNEEK is right for you.",
+"Votre boutique est en ligne": "Your shop goes live",
+"Vos pièces arrivent sur uneek.store, avec votre statut d'ambassadeur. Vos avantages sont fixés pour toujours.": "Your pieces arrive on uneek.store, with your ambassador status. Your perks are locked in for good.",
+"Questions fréquentes": "FAQ",
+"Ce que vous vous demandez sûrement.": "What you're probably wondering.",
+"Combien ça coûte ?": "How much does it cost?",
+"Rien pour entrer, rien chaque mois. UNEEK prend uniquement une commission sur les pièces vendues, et pour les ambassadeurs, ce taux est gelé à vie.": "Nothing to join, nothing each month. UNEEK only takes a commission on the pieces you sell, and for ambassadors that rate is frozen for life.",
+"Plus tard, si tout se passe bien, des abonnements arriveront sûrement pour les marques. Pas pour vous : en tant qu'ambassadeur, vous n'aurez jamais rien de tout ça à payer.": "Later on, if all goes well, subscriptions will probably be introduced for brands. Not for you: as an ambassador, you'll never have to pay for any of that.",
+"Et si je change d'avis ?": "What if I change my mind?",
+"Vous partez quand vous voulez, sans préavis, sans pénalité et sans rien à rembourser.": "You can leave whenever you want, with no notice, no penalty and nothing to pay back.",
+"UNEEK est en phase de lancement, et je ne veux pas que vous vous sentiez engagés dans quelque chose qui ne vous convient pas. C'est ma façon de vous montrer ma bonne foi, et que vous pouvez me faire confiance : si un jour UNEEK ne vous apporte plus rien, vous êtes libres de partir. Même si j'espère évidemment que ça n'arrivera pas.": "UNEEK is in its launch phase, and I don't want you to feel tied into something that isn't right for you. It's my way of showing my good faith, and that you can trust me: if one day UNEEK no longer brings you anything, you're free to go. Even though I obviously hope that won't happen.",
+"Pourquoi ma marque ?": "Why my brand?",
+"Parce que je l'ai choisie. J'ai regardé vos pièces, votre boutique et vos réseaux, et j'y ai vu une marque sérieuse, avec une vraie identité. C'est exactement ce que UNEEK veut réunir.": "Because I chose it. I looked at your pieces, your shop and your socials, and I saw a serious brand with a real identity. That's exactly what UNEEK wants to bring together.",
+"UNEEK, c'est qui ?": "Who is UNEEK?",
+"UNEEK est un label de mode indépendante et une marketplace en ligne : on sélectionne des marques et on les distribue sur uneek.store.": "UNEEK is an independent fashion label and an online marketplace: we select brands and sell them on uneek.store.",
+"Et à terme, si c'est possible, on aimerait aller plus loin : financer la production de certaines collections exclusives, disponibles uniquement sur UNEEK. Exactement comme un label de musique le fait avec ses artistes.": "And down the line, if we can, we'd like to go further: fund the production of certain exclusive collections, available only on UNEEK. Just like a music label does with its artists.",
+"On est en pleine phase de lancement : tout n'est pas encore aussi parfait que je le voudrais, mais ça avance chaque semaine. Se lancer prend du temps, et c'est justement pour ça que je cherche des marques prêtes à construire UNEEK avec moi.": "We're right in the middle of our launch: not everything is as perfect as I'd like yet, but it's moving forward every week. Launching takes time, and that's exactly why I'm looking for brands ready to build UNEEK with me.",
+"Votre réponse": "Your answer",
+"Un mot suffit.": "One word is enough.",
+"Oui, une question, un appel, ou même « pas pour nous » : votre avis de créateurs m'intéresse dans tous les cas.": "Yes, a question, a call, or even “not for us”: your opinion as creators matters to me either way.",
+"E-mail": "Email",
+"Téléphone · WhatsApp": "Phone · WhatsApp",
+"Alors,": "So,",
+"vous": "you",
+"en êtes ?": ", are you in?",
+"Partant, une question, un appel ou même un non : un simple mail suffit.": "In, a question, a call or even a no: a simple email is enough.",
+"Je suis partant": "I'm in",
+"Je veux ma place d'ambassadeur": "I want my ambassador spot",
+"On s'appelle": "Let's talk",
+"Je préfère en parler de vive voix": "I'd rather discuss it on a call",
+"J'ai une question": "I have a question",
+"Avant de me décider": "Before I decide",
+"Pas pour nous": "Not for us",
+"Mais voici mon avis": "But here's my feedback",
+"Envoyer ma réponse": "Send my answer",
+"Votre messagerie s'ouvre avec mon adresse : contact@uneek.store": "Your email app opens with my address: contact@uneek.store",
+"On ne rejoint un lancement qu'une seule fois.": "You only join a launch once."
+};
+// Chaque texte de la page garde sa version française d'origine, pour pouvoir
+// passer d'une langue à l'autre sans recharger.
+const TEXTES = [];
+{
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => n.parentNode.closest('script,style,svg,#lang-pick,#lang-toggle') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+  });
+  while (w.nextNode()) TEXTES.push([w.currentNode, w.currentNode.nodeValue]);
+}
+function traduire(l) {
+  document.documentElement.lang = l;
+  TEXTES.forEach(([n, fr]) => {
+    const t = fr.trim();
+    if (l === 'en' && t && (t in EN)) {
+      const debut = /^[,.:;]/.test(EN[t]) ? '' : fr.match(/^\s*/)[0];
+      n.nodeValue = debut + EN[t] + fr.match(/\s*$/)[0];
+    } else {
+      n.nodeValue = fr;
+    }
+  });
+  document.title = (l === 'en' ? 'Ambassador invitation — ' : 'Invitation ambassadeur — ') + (brandName ? brandName + ' × ' : '') + 'UNEEK';
+}
 
 /* ===== Suivi : qui a ouvert la page, et jusqu'où ===== */
 // Réutilise le suivi des visites du site (api/events.js → table site_visits),
@@ -488,8 +628,12 @@ const VIDEOS = {
   en: { src: '/uneek-ambassadeur-en.mp4', poster: '/uneek-ambassadeur-en.jpg' }
 };
 const video = document.getElementById('video-player');
-video.src = VIDEOS[LANG].src;
-video.poster = VIDEOS[LANG].poster;
+function videoLangue() {
+  if (video.getAttribute('src') === VIDEOS[LANG].src) return;
+  video.pause();
+  video.src = VIDEOS[LANG].src;
+  video.poster = VIDEOS[LANG].poster;
+}
 const videoSent = {};
 video.addEventListener('play', () => { if (!videoSent.play) { videoSent.play = 1; track('video_play', { lang: LANG }); } });
 video.addEventListener('timeupdate', () => {
@@ -502,8 +646,28 @@ video.addEventListener('timeupdate', () => {
 /* ===== Formulaire ===== */
 /* ===== Réponse par mail ===== */
 const MAIL_TO = 'contact@uneek.store';
-const mailLink = () => 'mailto:' + MAIL_TO + '?subject=' + encodeURIComponent((brandName || 'Ma marque') + ' × UNEEK') + '&body=' + encodeURIComponent('Bonjour Axel,\n\n');
-['nav-reply', 'f-submit'].forEach(id => { document.getElementById(id).href = mailLink(); });
+const mailLink = () => 'mailto:' + MAIL_TO + '?subject=' + encodeURIComponent((brandName || (LANG === 'en' ? 'My brand' : 'Ma marque')) + ' × UNEEK') + '&body=' + encodeURIComponent((LANG === 'en' ? 'Hi Axel,' : 'Bonjour Axel,') + '\n\n');
+
+/* ===== Appliquer la langue choisie ===== */
+function appliquerLangue(l) {
+  LANG = l === 'fr' ? 'fr' : 'en';
+  traduire(LANG);
+  videoLangue();
+  ['nav-reply', 'f-submit'].forEach(id => { document.getElementById(id).href = mailLink(); });
+  document.getElementById('lang-toggle').textContent = LANG === 'en' ? 'FR' : 'EN';
+  document.getElementById('lang-toggle').setAttribute('aria-label', LANG === 'en' ? 'Passer en français' : 'Switch to English');
+  try { localStorage.setItem('uneek-ambassadeur-langue', LANG); } catch (e) {}
+}
+const choixPanneau = document.getElementById('lang-pick');
+const dejaChoisie = LANG_LIEN === 'fr' || LANG_LIEN === 'en' ? LANG_LIEN : (LANG_MEMO === 'fr' || LANG_MEMO === 'en' ? LANG_MEMO : '');
+appliquerLangue(dejaChoisie || 'en');
+if (!dejaChoisie) { choixPanneau.classList.add('show'); document.body.style.overflow = 'hidden'; }
+choixPanneau.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
+  appliquerLangue(b.dataset.lang);
+  choixPanneau.classList.remove('show');
+  document.body.style.overflow = '';
+}));
+document.getElementById('lang-toggle').addEventListener('click', () => appliquerLangue(LANG === 'en' ? 'fr' : 'en'));
 
 track('visit');
 
