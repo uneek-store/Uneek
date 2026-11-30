@@ -163,6 +163,9 @@ a{text-decoration:none;}
 /* FOOTER */
 .footer{background:var(--black);color:rgba(255,255,255,0.3);padding:24px clamp(16px,4vw,48px);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12px;font-weight:300;border-top:1px solid rgba(255,255,255,0.06);}
 .footer-brand{display:flex;align-items:center;gap:8px;color:#fff;font-family:var(--font-display);font-weight:800;font-size:15px;}
+.footer{align-items:center;}
+.footer-lang{background:none;border:1px solid rgba(255,255,255,0.25);border-radius:50px;color:#fff;font-size:11px;font-weight:500;letter-spacing:1px;text-transform:uppercase;padding:8px 14px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:border-color 0.3s;}
+.footer-lang:hover{border-color:#fff;}
 
 /* CHOIX DE LA LANGUE */
 .lang-pick{position:fixed;inset:0;z-index:500;background:rgba(10,10,10,0.72);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;padding:20px;}
@@ -431,6 +434,7 @@ a{text-decoration:none;}
 
 <footer class="footer">
   <div class="footer-brand"><svg width="18" height="18" fill="#fff"><use href="#star"/></svg>Uneek</div>
+  <button type="button" class="footer-lang" id="footer-lang" translate="no"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span id="footer-lang-txt">Français</span></button>
   <div>© 2026 UNEEK · uneek.store · @uneek.label</div>
 </footer>
 
@@ -557,7 +561,7 @@ const EN = {
 const TEXTES = [];
 {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => n.parentNode.closest('script,style,svg,#lang-pick') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    acceptNode: n => n.parentNode.closest('script,style,svg,#lang-pick,#footer-lang') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
   });
   while (w.nextNode()) TEXTES.push([w.currentNode, w.currentNode.nodeValue]);
 }
@@ -652,11 +656,13 @@ function appliquerLangue(l) {
   traduire(LANG);
   videoLangue();
   ['nav-reply', 'f-submit'].forEach(id => { document.getElementById(id).href = mailLink(); });
+  document.getElementById('footer-lang-txt').textContent = LANG === 'en' ? 'Français' : 'English';
   try { localStorage.setItem('uneek-ambassadeur-langue', LANG); } catch (e) {}
 }
 const choixPanneau = document.getElementById('lang-pick');
 const dejaChoisie = LANG_LIEN === 'fr' || LANG_LIEN === 'en' ? LANG_LIEN : (LANG_MEMO === 'fr' || LANG_MEMO === 'en' ? LANG_MEMO : '');
 appliquerLangue(dejaChoisie || 'en');
+document.getElementById('footer-lang').addEventListener('click', () => appliquerLangue(LANG === 'en' ? 'fr' : 'en'));
 if (!dejaChoisie) { choixPanneau.classList.add('show'); document.body.style.overflow = 'hidden'; }
 choixPanneau.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
   appliquerLangue(b.dataset.lang);
