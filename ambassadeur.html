@@ -173,8 +173,6 @@ a{text-decoration:none;}
 .lang-sub{font-family:var(--font-display);font-size:18px;font-weight:600;color:var(--gray-400);margin:4px 0 28px;}
 .lang-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
 .lang-buttons .btn{width:100%;padding:16px 12px;}
-.lang-toggle{background:none;border:1px solid var(--gray-300);border-radius:50px;font-size:11px;font-weight:500;letter-spacing:1px;padding:8px 12px;margin-right:10px;cursor:pointer;color:var(--gray-600);transition:all 0.3s;}
-.lang-toggle:hover{border-color:var(--black);color:var(--black);}
 
 /* STICKY MOBILE CTA */
 .sticky-cta{position:fixed;left:12px;right:12px;bottom:12px;z-index:90;display:none;transform:translateY(120%);transition:transform 0.5s var(--ease);}
@@ -224,7 +222,7 @@ a{text-decoration:none;}
   <a class="nav-logo" href="https://uneek.store" aria-label="UNEEK">
     <svg width="36" height="36" fill="#0A0A0A"><use href="#star"/></svg>
   </a>
-  <div class="nav-right"><button type="button" class="lang-toggle" id="lang-toggle" translate="no">FR</button><a href="mailto:contact@uneek.store" id="nav-reply" class="btn btn-dark btn-sm" data-track="cta_nav_mail">Répondre</a></div>
+  <div class="nav-right"><a href="mailto:contact@uneek.store" id="nav-reply" class="btn btn-dark btn-sm" data-track="cta_nav_mail">Répondre</a></div>
 </nav>
 
 <!-- HERO -->
@@ -559,7 +557,7 @@ const EN = {
 const TEXTES = [];
 {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
-    acceptNode: n => n.parentNode.closest('script,style,svg,#lang-pick,#lang-toggle') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+    acceptNode: n => n.parentNode.closest('script,style,svg,#lang-pick') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
   });
   while (w.nextNode()) TEXTES.push([w.currentNode, w.currentNode.nodeValue]);
 }
@@ -654,8 +652,6 @@ function appliquerLangue(l) {
   traduire(LANG);
   videoLangue();
   ['nav-reply', 'f-submit'].forEach(id => { document.getElementById(id).href = mailLink(); });
-  document.getElementById('lang-toggle').textContent = LANG === 'en' ? 'FR' : 'EN';
-  document.getElementById('lang-toggle').setAttribute('aria-label', LANG === 'en' ? 'Passer en français' : 'Switch to English');
   try { localStorage.setItem('uneek-ambassadeur-langue', LANG); } catch (e) {}
 }
 const choixPanneau = document.getElementById('lang-pick');
@@ -667,7 +663,6 @@ choixPanneau.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('cl
   choixPanneau.classList.remove('show');
   document.body.style.overflow = '';
 }));
-document.getElementById('lang-toggle').addEventListener('click', () => appliquerLangue(LANG === 'en' ? 'fr' : 'en'));
 
 track('visit');
 
