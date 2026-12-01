@@ -67,6 +67,10 @@
     /* CARDS & TABLES */
     .card { background: var(--white); border: 1px solid var(--gray-200); border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
     .card-header { padding: 14px 18px; border-bottom: 1px solid var(--gray-200); font-size: 14px; font-weight: 500; }
+    .amb-note { padding: 10px 18px; font-size: 12.5px; color: var(--gray-500); border-bottom: 1px solid var(--gray-200); }
+    .amb-barre { display: inline-flex; gap: 3px; vertical-align: middle; margin-right: 8px; }
+    .amb-barre i { width: 14px; height: 6px; border-radius: 3px; background: var(--gray-200); }
+    .amb-barre i.on { background: var(--black); }
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
     th { text-align: left; padding: 8px 16px; font-size: 10px; font-weight: 500; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.5px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); white-space: nowrap; }
@@ -493,6 +497,17 @@
           </table>
         </div>
       </div>
+      <!-- Page ambassadeur (1er décembre 2026) : qui a ouvert le lien reçu par mail, et jusqu'où. -->
+      <div class="card">
+        <div class="card-header">Page ambassadeur &mdash; qui a ouvert son lien</div>
+        <div class="amb-note" id="amb-note">Chargement&hellip;</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Marque</th><th>Jusqu'o&ugrave;</th><th>Visites</th><th>Premi&egrave;re visite</th><th>Derni&egrave;re visite</th></tr></thead>
+            <tbody id="amb-table"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <!-- FINANCES -->
@@ -732,7 +747,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-11-18-telephone';
+  const APP_VERSION = '2026-12-01-ambassadeurs';
 
   async function checkAppVersion() {
     try {
@@ -1059,7 +1074,7 @@
     if (id === 'pending') loadPending();
     else if (id === 'products') loadProducts();
     else if (id === 'orders') loadOrders();
-    else if (id === 'brands') loadBrands();
+    else if (id === 'brands') { loadBrands(); loadAmbassadeurs(); }
     else if (id === 'applications') loadApplications();
     else if (id === 'finances') loadVersements();
   }
@@ -1362,6 +1377,7 @@
       commandes: loadOrders,
       produits: loadProducts,
       marques: loadBrands,
+      ambassadeurs: loadAmbassadeurs,
       'en attente': loadPending,
       candidatures: loadApplications,
       finances: loadVersements,
@@ -2375,6 +2391,51 @@
     } catch (e) {
       showToast('Photos non enregistrées : ' + e.message, 'red');
       if (btn) { btn.disabled = false; btn.textContent = 'Enregistrer'; }
+    }
+  }
+
+  // Page ambassadeur (1er décembre 2026) : une ligne par marque, avec l'étape
+  // la plus avancée atteinte sur toutes ses visites. Lu dans /api/admin/visites.
+  const AMB_ETAPES = ['Page ouverte', 'A lu la moiti\u00e9', 'Vid\u00e9o lanc\u00e9e', 'Vid\u00e9o vue \u00e0 moiti\u00e9', 'Vid\u00e9o vue en entier', 'A cliqu\u00e9 pour \u00e9crire'];
+  function ambDate(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '\u2014';
+    return d.toLocaleString('fr-BE', { timeZone: 'Europe/Brussels', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+  async function loadAmbassadeurs() {
+    const note = document.getElementById('amb-note');
+    const corps = document.getElementById('amb-table');
+    if (!note || !corps || !authToken) return;
+    try {
+      const res = await fetch(API_BASE + '/admin/visites?ambassadeurs=1', {
+        headers: { 'Authorization': 'Bearer ' + authToken }
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json();
+      if (d.table_absente) { note.textContent = 'La table des visites est introuvable.'; corps.innerHTML = ''; return; }
+      const parMarque = {};
+      (d.visites || []).forEach((v) => {
+        const m = parMarque[v.marque] || (parMarque[v.marque] = { marque: v.marque, niveau: -1, etape: '', n: 0, premiere: v.arrivee, derniere: v.vu });
+        m.n++;
+        if (v.niveau > m.niveau) { m.niveau = v.niveau; m.etape = v.etape; }
+        if (new Date(v.arrivee) < new Date(m.premiere)) m.premiere = v.arrivee;
+        if (new Date(v.vu) > new Date(m.derniere)) m.derniere = v.vu;
+      });
+      const lignes = Object.values(parMarque).sort((a, b) => b.niveau - a.niveau || new Date(b.derniere) - new Date(a.derniere));
+      if (!lignes.length) {
+        note.textContent = 'Personne n\u2019a encore ouvert son lien.';
+        corps.innerHTML = '';
+        return;
+      }
+      note.textContent = lignes.length + (lignes.length > 1 ? ' marques ont ouvert leur lien.' : ' marque a ouvert son lien.') + ' Une visite garde l\u2019\u00e9tape la plus avanc\u00e9e atteinte.';
+      corps.innerHTML = lignes.map((m) => {
+        const barre = '<span class="amb-barre">' + AMB_ETAPES.map((_, i) => '<i class="' + (i <= m.niveau ? 'on' : '') + '"></i>').join('') + '</span>';
+        const etape = m.niveau >= 0 ? AMB_ETAPES[m.niveau] : (m.etape || '\u2014');
+        return '<tr><td><b>' + esc(m.marque) + '</b></td><td>' + barre + esc(etape) + '</td><td>' + m.n + '</td><td>' + esc(ambDate(m.premiere)) + '</td><td>' + esc(ambDate(m.derniere)) + '</td></tr>';
+      }).join('');
+    } catch (e) {
+      note.textContent = 'Impossible de charger les visites de la page ambassadeur.';
+      console.error('[ambassadeurs]', e);
     }
   }
 

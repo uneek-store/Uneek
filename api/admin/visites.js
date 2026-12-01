@@ -153,6 +153,41 @@ export default async function handler(req, res) {
       });
     }
 
+    // Page ambassadeur (ajouté le 1er décembre 2026). Axel envoie à chaque
+    // marque un lien /ambassadeur.html?m=<marque> et veut voir qui l'a ouvert,
+    // et jusqu'où. La page écrit ses visites ici même, dans site_visits, avec
+    // entree = "ambassadeur" et page_detail = « Marque (EN) · étape » (l'étape
+    // la plus avancée atteinte). On ne renvoie que ces visites-là.
+    if (q.ambassadeurs === "1") {
+      const r = await toutLire(() => supabaseAdmin
+        .from("site_visits")
+        .select("created_at, updated_at, city, country, page_detail")
+        .eq("entree", "ambassadeur")
+        .order("created_at", { ascending: false }));
+      if (r.error) {
+        console.warn("[visites] page ambassadeur illisible :", r.error.message);
+        return res.status(200).json({ table_absente: true, visites: [] });
+      }
+      const ETAPES = ["page ouverte", "a lu la moitié", "vidéo lancée", "vidéo vue à moitié",
+        "vidéo vue en entier", "a cliqué pour écrire", "a cliqué sur WhatsApp"];
+      const liste = r.lignes.map((l) => {
+        const d = String(l.page_detail || "");
+        const i = d.lastIndexOf(" · ");
+        const marque = (i === -1 ? d : d.slice(0, i)).replace(/ \(EN\)$/, "").trim();
+        const etape = i === -1 ? "" : d.slice(i + 3).trim();
+        return {
+          marque: marque || "sans marque",
+          etape,
+          niveau: Math.min(ETAPES.indexOf(etape), 5),
+          arrivee: l.created_at,
+          vu: l.updated_at || l.created_at,
+          ville: l.city || null,
+          pays: l.country || null,
+        };
+      });
+      return res.status(200).json({ visites: liste.slice(0, 1000), tronque: r.tronque });
+    }
+
     const jours = JOURS_PERMIS.indexOf(parseInt(q.jours, 10)) !== -1 ? parseInt(q.jours, 10) : 30;
     const maintenant = new Date();
     const cleMois = moisPrecedents(MOIS_AFFICHES, maintenant);
