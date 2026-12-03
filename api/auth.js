@@ -180,6 +180,60 @@ export default async function handler(req, res) {
       });
     }
 
+    // --- REPRISE DE SESSION (3 decembre 2026) ---
+    //
+    // Recharger le panneau createur ou admin renvoyait a l'ecran de connexion :
+    // le jeton ne vivait que dans la page. Le panneau le garde maintenant dans
+    // sessionStorage (l'onglet seulement, efface a sa fermeture) et le
+    // presente ici en rechargeant.
+    //
+    // Le jeton est verifie (signature, expiration), puis le compte et la
+    // marque sont RELUS en base : un compte supprime ou une boutique mise en
+    // pause depuis la connexion se voit des le rechargement, comme avant.
+    // Aucun nouveau jeton n'est fabrique : on rend celui qu'on a recu, donc
+    // une session ne s'allonge jamais toute seule au-dela de ses 30 jours.
+    if (action === "session") {
+      const jeton = jetonDeLaRequete(req);
+      const lu = lireJeton(jeton);
+      if (!lu.ok) {
+        return res.status(401).json({ error: "Session expirée, reconnecte-toi." });
+      }
+      const { data: compte, error } = await supabaseAdmin
+        .from("creator_accounts")
+        .select("id, email, full_name, is_admin, brand_id")
+        .eq("id", lu.session.id)
+        .maybeSingle();
+      if (error) {
+        console.error("[auth] lecture du compte a la reprise de session :", error);
+        return res.status(500).json({ error: "Erreur serveur" });
+      }
+      if (!compte) {
+        return res.status(401).json({ error: "Session expirée, reconnecte-toi." });
+      }
+      let brand = null;
+      if (compte.brand_id) {
+        const { data } = await supabaseAdmin
+          .from("brands")
+          .select("id, name, slug, is_active")
+          .eq("id", compte.brand_id)
+          .single();
+        brand = data
+          ? { ...data, status: data.is_active === false ? "blocked" : "active" }
+          : data;
+      }
+      return res.status(200).json({
+        success: true,
+        token: jeton,
+        user: {
+          id: compte.id,
+          email: compte.email,
+          name: compte.full_name,
+          is_admin: compte.is_admin,
+          brand,
+        },
+      });
+    }
+
     // --- LANGUE (le createur a change la langue de son panneau) ---
     //
     // Sans ceci, changer de langue ne se verrait qu'a la prochaine connexion.

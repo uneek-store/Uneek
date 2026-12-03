@@ -1304,7 +1304,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-02-import-shopify';
+  const APP_VERSION = '2026-12-03-rester-connecte';
 
   async function checkAppVersion() {
     try {
@@ -1599,12 +1599,78 @@
         return;
       }
       // L'API renvoie la marque DANS user : { user: { name, is_admin, brand } }
-      currentBrand = data.user.brand || data.brand || null;
-      if (!currentBrand) {
+      if (!(data.user.brand || data.brand)) {
         errorEl.textContent = "Ce compte n'est associé à aucune marque créateur.";
         errorEl.style.display = 'block';
         return;
       }
+      memoriserSession(data.token);
+      ouvrirSession(data);
+    } catch (err) {
+      errorEl.textContent = 'Erreur de connexion au serveur';
+      errorEl.style.display = 'block';
+    }
+  }
+
+  // --- RESTER CONNECTE AU RECHARGEMENT (3 decembre 2026) ---
+  //
+  // Recharger la page renvoyait a l'ecran de connexion : le jeton ne vivait
+  // que dans une variable. Il est maintenant garde dans sessionStorage, qui
+  // appartient a CET onglet et s'efface quand on le ferme : recharger garde
+  // la session, fermer l'onglet deconnecte, et un autre onglet ne la voit pas.
+  //
+  // Au rechargement, le serveur reverifie le jeton et relit le compte et la
+  // marque (action "session") : une boutique mise en pause depuis la
+  // connexion se voit tout de suite, comme avant.
+  const CLE_SESSION = 'uneek_session_createur';
+
+  function memoriserSession(jeton) {
+    try { sessionStorage.setItem(CLE_SESSION, jeton); } catch (e) { /* navigation privee stricte : on se reconnectera */ }
+  }
+
+  function oublierSession() {
+    try { sessionStorage.removeItem(CLE_SESSION); } catch (e) { /* rien */ }
+  }
+
+  async function reprendreSession() {
+    let jeton = null;
+    try { jeton = sessionStorage.getItem(CLE_SESSION); } catch (e) { jeton = null; }
+    if (!jeton) return;
+    // Pendant la verification, on cache l'ecran de connexion : sinon il
+    // clignote une demi-seconde a chaque rechargement.
+    const ecran = document.getElementById('loginScreen');
+    ecran.style.visibility = 'hidden';
+    // Au-dela de 8 secondes on rend la main : mieux vaut se reconnecter
+    // qu'attendre devant une page blanche.
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const minuterie = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    try {
+      const res = await fetch(API_BASE + '/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + jeton },
+        body: JSON.stringify({ action: 'session' }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.user || !(data.user.brand || data.brand)) {
+        oublierSession();
+        return;
+      }
+      ouvrirSession(data);
+    } catch (e) {
+      // Hors ligne : on garde le jeton, l'ecran de connexion reste la.
+      console.warn('[uneek] creator-v2.html / reprendreSession : appel reseau en echec', e);
+    } finally {
+      if (minuterie) clearTimeout(minuterie);
+      ecran.style.visibility = '';
+    }
+  }
+
+  // Tout ce qui suit une connexion reussie, qu'elle vienne du formulaire ou
+  // d'un rechargement de la page.
+  function ouvrirSession(data) {
+    try {
+      currentBrand = data.user.brand || data.brand || null;
       authToken = data.token;
       // Ce navigateur est celui d'un createur : ses passages sur la boutique
       // ne doivent pas gonfler les visites (les siennes comme celles du site).
@@ -1627,8 +1693,7 @@
         history.replaceState(null, '', location.pathname);
       }
     } catch (err) {
-      errorEl.textContent = 'Erreur de connexion au serveur';
-      errorEl.style.display = 'block';
+      console.error('[uneek] creator-v2.html / ouvrirSession :', err);
     }
   }
 
@@ -4319,6 +4384,7 @@
 
   // --- LOGOUT ---
   function doLogout() {
+    oublierSession();
     authToken = null;
     currentBrand = null;
     document.getElementById('app').style.display = 'none';
@@ -4331,6 +4397,8 @@
   updateSizeGrid();
   document.getElementById('loginPassword').addEventListener('keyup', e => { if (e.key === 'Enter') doLogin(); });
   document.getElementById('regPassword2').addEventListener('keyup', e => { if (e.key === 'Enter') doRegister(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reprendreSession);
+  else reprendreSession();
 </script>
 <!-- AJOUT : un graphique en plein écran -->
 <div class="zoom-bg" id="zoomEcran">

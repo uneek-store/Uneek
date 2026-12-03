@@ -729,25 +729,75 @@
         errorEl.style.display = 'block';
         return;
       }
-      authToken = data.token;
-      // Ce navigateur est celui de l'admin : ses propres passages sur la
-      // boutique ne doivent pas gonfler le compteur de visites.
-      try { localStorage.setItem('uneek_ne_pas_compter', '1'); } catch (e) { /* rien */ }
-      document.getElementById('loginScreen').style.display = 'none';
-      document.getElementById('app').style.display = 'block';
-      loadDashboard();
-      demarrerRafraichissement();
-      checkAppVersion();
+      memoriserSession(data.token);
+      ouvrirSession(data.token);
     } catch (err) {
       errorEl.textContent = 'Erreur de connexion au serveur';
       errorEl.style.display = 'block';
     }
   }
 
+  // --- RESTER CONNECTE AU RECHARGEMENT (3 decembre 2026) ---
+  //
+  // Meme mecanique que le panneau createur : le jeton est garde dans
+  // sessionStorage (cet onglet seulement, efface a sa fermeture). Au
+  // rechargement, le serveur le reverifie et relit le compte (action
+  // "session") : seul un compte encore administrateur rentre.
+  const CLE_SESSION = 'uneek_session_admin';
+
+  function memoriserSession(jeton) {
+    try { sessionStorage.setItem(CLE_SESSION, jeton); } catch (e) { /* on se reconnectera */ }
+  }
+
+  function oublierSession() {
+    try { sessionStorage.removeItem(CLE_SESSION); } catch (e) { /* rien */ }
+  }
+
+  async function reprendreSession() {
+    let jeton = null;
+    try { jeton = sessionStorage.getItem(CLE_SESSION); } catch (e) { jeton = null; }
+    if (!jeton) return;
+    const ecran = document.getElementById('loginScreen');
+    ecran.style.visibility = 'hidden';
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const minuterie = ctrl ? setTimeout(function () { ctrl.abort(); }, 8000) : null;
+    try {
+      const res = await fetch(API_BASE + '/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + jeton },
+        body: JSON.stringify({ action: 'session' }),
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      const data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !data.user || !data.user.is_admin) {
+        oublierSession();
+        return;
+      }
+      ouvrirSession(data.token);
+    } catch (e) {
+      console.warn('[uneek] admin.html / reprendreSession : appel reseau en echec', e);
+    } finally {
+      if (minuterie) clearTimeout(minuterie);
+      ecran.style.visibility = '';
+    }
+  }
+
+  function ouvrirSession(jeton) {
+    authToken = jeton;
+    // Ce navigateur est celui de l'admin : ses propres passages sur la
+    // boutique ne doivent pas gonfler le compteur de visites.
+    try { localStorage.setItem('uneek_ne_pas_compter', '1'); } catch (e) { /* rien */ }
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+    loadDashboard();
+    demarrerRafraichissement();
+    checkAppVersion();
+  }
+
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-01-ambassadeurs';
+  const APP_VERSION = '2026-12-03-rester-connecte';
 
   async function checkAppVersion() {
     try {
@@ -3100,6 +3150,8 @@
 
   // Allow Enter key on login
   document.getElementById('loginPassword').addEventListener('keyup', e => { if (e.key === 'Enter') doLogin(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reprendreSession);
+  else reprendreSession();
 </script>
 <script>
 /* ===========================================================
