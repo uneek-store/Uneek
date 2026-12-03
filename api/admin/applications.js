@@ -5,7 +5,7 @@
 import { supabaseAdmin } from "../lib/supabase.js";
 import { controlerAcces } from "../lib/session.js";
 import crypto from "crypto";
-import { candidatureAcceptee } from "../lib/email.js";
+import { candidatureAcceptee, bienDemarrer } from "../lib/email.js";
 
 // Générer un code d'invitation lisible (ex: UNEEK-A3K7)
 function generateInviteCode() {
@@ -107,6 +107,8 @@ export default async function handler(req, res) {
         // La marque recoit son code directement, sans transmission manuelle.
         try {
           await candidatureAcceptee(email.toLowerCase(), contact_name, brand_name, inviteCode);
+          // Le guide « 3 etapes » part une minute apres (envoi differe chez Resend).
+          await bienDemarrer(email.toLowerCase(), contact_name, brand_name);
         } catch (err) {
           console.error("[email] code d'invitation non envoye :", err && err.message);
         }
@@ -166,6 +168,8 @@ export default async function handler(req, res) {
             await candidatureAcceptee(
               candidature.email, candidature.contact_name,
               candidature.brand_name, inviteCode);
+            // Le guide « 3 etapes » part une minute apres (envoi differe chez Resend).
+            await bienDemarrer(candidature.email, candidature.contact_name, candidature.brand_name);
           }
         } catch (err) {
           console.error("[email] code d'invitation non envoye :", err && err.message);

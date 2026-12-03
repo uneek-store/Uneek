@@ -167,7 +167,9 @@ export function destinataireAutorise(adresse) {
 // "attachments" : liste de { filename, content } ou content est le fichier
 // encode en base64. Utilise par la sauvegarde quotidienne. Absent partout
 // ailleurs : les e-mails existants ne changent pas d'un octet.
-export async function envoyer({ to, subject, html, replyTo, attachments }) {
+// "scheduledAt" (3 decembre 2026) : envoi differe par Resend, au format
+// "in 1 min" ou date ISO. Absent partout ailleurs : envoi immediat.
+export async function envoyer({ to, subject, html, replyTo, attachments, scheduledAt }) {
   if (!to) {
     console.warn("[email] destinataire manquant — e-mail non envoyé :", subject);
     return { sent: false, reason: "no_recipient" };
@@ -208,6 +210,7 @@ export async function envoyer({ to, subject, html, replyTo, attachments }) {
         reply_to: replyTo || REPLY_TO,
         // La cle n'apparait dans la requete que s'il y a vraiment un fichier.
         ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
+        ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
       }),
     });
 
@@ -392,6 +395,85 @@ export async function candidatureAcceptee(destinataire, contactName, brandName, 
     to: destinataire,
     subject: "Bienvenue chez UNEEK — ton code d\'accès",
     html: gabarit("Bienvenue chez UNEEK", corps),
+  });
+}
+
+// 3 bis. UNE MINUTE apres l'e-mail de bienvenue.
+//    Guide pas a pas pour rendre la boutique prete a vendre. Envoye par
+//    api/admin/applications.js juste apres candidatureAcceptee(), avec un
+//    envoi differe chez Resend (scheduledAt) : aucune attente cote serveur.
+//    Les libelles cites sont ceux de creator-v2.html : a tenir a jour si un
+//    bouton change de nom.
+export async function bienDemarrer(destinataire, contactName, brandName) {
+  const corps =
+    '<p style="margin:0 0 14px;font-size:16px">Bonjour '
+    + esc((contactName || "").split(" ")[0]) + ',</p>'
+    + '<p style="margin:0 0 14px">Une fois ton compte cr\u00e9\u00e9, il reste trois r\u00e9glages dans ton '
+    + 'panneau cr\u00e9ateur avant que <strong>' + esc(brandName) + '</strong> puisse vendre sur UNEEK.</p>'
+    + '<p style="margin:0 0 8px">Ces trois \u00e9tapes sont <strong>obligatoires</strong> : tant qu\'elles '
+    + 'ne sont pas faites, ta boutique ne peut pas recevoir de commandes.</p>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr>'
+    + '<td style="width:40px;vertical-align:top;padding:2px 0 0"><div style="width:28px;height:28px;'
+    + 'border-radius:50%;background:#000;color:#fff;font-size:13px;font-weight:700;line-height:28px;'
+    + 'text-align:center">1</div></td>'
+    + '<td style="vertical-align:top;padding:0 0 18px;border-bottom:1px solid #eee">'
+    + '<div style="font-size:15px;font-weight:600;margin:0 0 4px">Ajoute tes produits</div>'
+    + '<div style="font-size:14px;color:#333">Dans <strong>Mes produits</strong>, deux options :</div>'
+    + '<ul style="margin:8px 0 0;padding-left:18px;font-size:14px;color:#333;line-height:1.7">'
+    + '<li><strong>Tu vends sur Shopify ?</strong> Clique sur <em>Importer depuis Shopify</em> et colle '
+    + 'l\'adresse de ta boutique. Ton catalogue arrive en brouillons. Il te restera juste \u00e0 '
+    + 'indiquer le stock.</li>'
+    + '<li><strong>Sinon</strong>, clique sur <em>+ Ajouter un produit</em> : photos, tailles, stock et prix.</li>'
+    + '</ul>'
+    + '<div style="font-size:12px;color:#888;margin-top:8px">Chaque produit est relu par l\'\u00e9quipe '
+    + 'UNEEK avant d\'\u00eatre mis en ligne.</div>'
+    + '</td></tr></table>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr>'
+    + '<td style="width:40px;vertical-align:top;padding:2px 0 0"><div style="width:28px;height:28px;'
+    + 'border-radius:50%;background:#000;color:#fff;font-size:13px;font-weight:700;line-height:28px;'
+    + 'text-align:center">2</div></td>'
+    + '<td style="vertical-align:top;padding:0 0 18px;border-bottom:1px solid #eee">'
+    + '<div style="font-size:15px;font-weight:600;margin:0 0 4px">Relie ton compte bancaire</div>'
+    + '<div style="font-size:14px;color:#333">Dans <strong>Param\u00e8tres</strong>, clique sur '
+    + '<em>Relier mon compte bancaire</em>. Tu es redirig\u00e9\u00b7e vers Stripe, notre partenaire de '
+    + 'paiement : identit\u00e9, puis IBAN. C\'est ce qui nous permet de te verser tes ventes.</div>'
+    + '<div style="font-size:12px;color:#888;margin-top:8px">Au m\u00eame endroit, v\u00e9rifie ton '
+    + '<strong>pays d\'exp\u00e9dition</strong> : il fixe les frais de port.</div>'
+    + '</td></tr></table>'
+    + '<table role="presentation" style="width:100%;border-collapse:collapse;margin:14px 0 0"><tr>'
+    + '<td style="width:40px;vertical-align:top;padding:2px 0 0"><div style="width:28px;height:28px;'
+    + 'border-radius:50%;background:#000;color:#fff;font-size:13px;font-weight:700;line-height:28px;'
+    + 'text-align:center">3</div></td>'
+    + '<td style="vertical-align:top;padding:0 0 18px">'
+    + '<div style="font-size:15px;font-weight:600;margin:0 0 4px">Habille ta page</div>'
+    + '<div style="font-size:14px;color:#333">Dans <strong>Ma page</strong>, ajoute une banni\u00e8re qui '
+    + 'ressemble \u00e0 ta marque et r\u00e8gle le cadrage avec le curseur. L\'aper\u00e7u te montre '
+    + 'exactement ce que verront les clients.</div>'
+    + '</td></tr></table>'
+    + '<div style="background:#000;color:#fff;border-radius:8px;padding:20px 22px;margin:22px 0 16px">'
+    + '<div style="font-size:11px;text-transform:uppercase;letter-spacing:2px;color:#aaa;'
+    + 'margin-bottom:8px">Et ensuite, c\'est parti</div>'
+    + '<div style="font-size:14px;line-height:1.6">Chaque nouvelle commande t\'arrive <strong>par '
+    + 'e-mail</strong> et dans l\'onglet <strong>Commandes</strong>. D\u00e8s que le colis part, marque-le '
+    + 'comme exp\u00e9di\u00e9 : ton client est pr\u00e9venu automatiquement.</div></div>'
+    + '<div style="background:#fafafa;border-radius:6px;padding:14px 16px;margin:0 0 24px">'
+    + '<div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#888;'
+    + 'margin-bottom:6px">Pour te reconnecter</div>'
+    + '<div style="font-size:14px">Les fois suivantes, tape simplement '
+    + '<a href="' + SITE + '/creator" style="color:#000;font-weight:700">uneek.store/creator</a> '
+    + 'dans la barre d\'adresse de ton navigateur, puis connecte-toi avec ton e-mail et ton mot de passe.</div>'
+    + '</div>'
+    + '<p style="margin:0 0 18px"><a href="' + SITE + '/creator" '
+    + 'style="display:inline-block;background:#000;color:#fff;text-decoration:none;'
+    + 'padding:13px 26px;border-radius:6px;font-size:15px">Ouvrir mon panneau</a></p>'
+    + '<p style="margin:0;font-size:13px;color:#666">Un blocage, une question ? R\u00e9ponds '
+    + 'directement \u00e0 cet e-mail, on est l\u00e0.</p>';
+
+  return envoyer({
+    to: destinataire,
+    subject: "UNEEK \u2014 ta boutique pr\u00eate en 3 \u00e9tapes",
+    html: gabarit("Ta boutique, pr\u00eate en 3 \u00e9tapes", corps),
+    scheduledAt: "in 1 min",
   });
 }
 
