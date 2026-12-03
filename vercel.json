@@ -18,6 +18,9 @@
     },
     "api/page-marque.js": {
       "includeFiles": "index.html"
+    },
+    "api/creator/import-shopify.js": {
+      "maxDuration": 60
     }
   },
   "headers": [

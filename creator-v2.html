@@ -686,10 +686,15 @@
     <div id="sec-products" class="section">
       <div class="page-title">Mes produits</div>
       <div class="page-sub">Le stock se met à jour automatiquement à chaque vente</div>
+      <!-- Brouillons de l'import Shopify (2 decembre 2026) : dessines par rendreBrouillons(). -->
+      <div id="importBrouillons"></div>
       <div class="card">
         <div class="card-header">
           <span id="productCount">0 produits</span>
-          <button class="btn-add" onclick="openAddModal()">+ Ajouter un produit</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn-import" onclick="ouvrirImport()">Importer depuis Shopify</button>
+            <button class="btn-add" onclick="openAddModal()">+ Ajouter un produit</button>
+          </div>
         </div>
         <div class="table-wrap">
           <table>
@@ -1184,6 +1189,68 @@
   </div>
 </div>
 
+<!-- IMPORT SHOPIFY (2 decembre 2026) : lit le catalogue public d'une
+     boutique Shopify et en fait des brouillons a completer. -->
+<style>
+  .btn-import { padding: 7px 16px; background: var(--white); color: var(--black); border: 1px solid var(--gray-200); border-radius: 8px; font-size: 12px; cursor: pointer; font-family: var(--font-body); font-weight: 500; }
+  .btn-import:hover { border-color: var(--black); }
+  #importModal .modal { width: 560px; max-width: calc(100vw - 32px); }
+  .imp-liste { display:flex; flex-direction:column; gap:6px; max-height:320px; overflow-y:auto; margin-top:10px; padding-right:4px }
+  .imp-ligne { display:flex !important; align-items:center; gap:10px; padding:8px; border:1px solid var(--gray-200); border-radius:10px; cursor:pointer; margin:0 !important; text-transform:none !important; letter-spacing:0 !important; font-size:13px !important; color:var(--black) !important }
+  .imp-ligne input { width:auto !important; margin:0; flex:none }
+  .imp-ligne img, .imp-brouillon img, .imp-sansphoto { width:40px; height:52px; object-fit:cover; border-radius:6px; flex:none; background:var(--gray-100); display:inline-block }
+  .imp-infos { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1 }
+  .imp-nom { font-weight:600; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+  .imp-sous { font-size:12px; color:var(--gray-500) }
+  .imp-deja { font-size:11px; color:var(--orange); font-weight:600 }
+  .imp-puces { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px }
+  .imp-carte { margin-bottom:16px }
+  .imp-aide { font-size:12px; color:var(--gray-500); line-height:1.5; padding:12px 18px 4px; margin:0 }
+  .imp-brouillon { display:flex; align-items:center; gap:12px; padding:10px 18px; border-top:1px solid var(--gray-100) }
+  .imp-actions { display:flex; gap:6px; flex:none }
+  .imp-communs { border-top:1px solid var(--gray-200); margin-top:18px; padding-top:12px }
+  @media (max-width: 640px) { .imp-brouillon { flex-wrap:wrap } .imp-actions { width:100%; justify-content:flex-end } }
+</style>
+<div class="modal-bg" id="importModal">
+  <div class="modal">
+    <h3>Importer depuis Shopify</h3>
+    <p class="modal-note" style="margin-top:-6px">Colle l'adresse de ta boutique Shopify. On lit ton catalogue public : nom, prix, description, photos, tailles et couleurs. Rien n'est publié : chaque produit devient un brouillon que tu complètes, puis UNEEK valide.</p>
+    <label for="imp-url">Adresse de ta boutique</label>
+    <div style="display:flex;gap:6px">
+      <input id="imp-url" placeholder="maboutique.com" style="flex:1" onkeydown="if(event.key==='Enter'){lireCatalogueShopify()}" />
+      <button type="button" class="btn-add" id="imp-lire" onclick="lireCatalogueShopify()" style="flex-shrink:0">Lire le catalogue</button>
+    </div>
+    <p class="modal-note" id="imp-msg" style="display:none;margin-top:8px"></p>
+
+    <div id="imp-etape2" style="display:none">
+      <p class="modal-note" id="imp-resume" style="margin-top:14px"></p>
+      <label class="imp-ligne" style="border:none;padding:4px 8px"><input type="checkbox" id="imp-tout" onchange="basculerToutImport(this)"> Tout sélectionner</label>
+      <div class="imp-liste" id="imp-liste"></div>
+
+      <div class="imp-communs">
+        <div style="font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--gray-400)">Pour gagner du temps (facultatif)</div>
+        <div style="font-size:12px;color:var(--gray-400);margin-top:5px;line-height:1.5">Ces valeurs remplissent les produits où l'info manque. Ce qu'on trouve dans ta fiche Shopify est gardé. Tu peux tout modifier produit par produit ensuite.</div>
+        <label for="imp-composition">Composition</label>
+        <input id="imp-composition" placeholder="100 % coton" maxlength="200" />
+        <label for="imp-coupe">Coupe</label>
+        <select id="imp-coupe"></select>
+        <input id="imp-coupe-precision" placeholder="Ta coupe n'est pas dans la liste ? Décris-la (facultatif)" maxlength="80" style="margin-top:8px" />
+        <label>Entretien</label>
+        <div id="imp-entretien" style="display:flex;flex-wrap:wrap;gap:10px 18px;margin-bottom:6px"></div>
+        <label for="imp-mannequin">Mannequin</label>
+        <input id="imp-mannequin" placeholder="1m75, porte du M" maxlength="200" />
+        <label for="imp-fabrique">Fabriqué à</label>
+        <input id="imp-fabrique" placeholder="Portugal" maxlength="200" />
+      </div>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="fermerImport()">Annuler</button>
+      <button class="btn-submit" onclick="preparerImport()">Préparer les produits cochés</button>
+    </div>
+  </div>
+</div>
+
 <!-- NUMERO DE SUIVI (30 septembre 2026) : obligatoire pour marquer un colis expedie -->
 <div class="modal-bg" id="shipModal">
   <div class="modal">
@@ -1237,7 +1304,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-11-24-sans-filigrane';
+  const APP_VERSION = '2026-12-02-import-shopify';
 
   async function checkAppVersion() {
     try {
@@ -1934,6 +2001,7 @@
       });
       document.getElementById('products-table').innerHTML = html || '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--gray-400)">Aucun produit</td></tr>';
       document.getElementById('productCount').textContent = products.length + ' produit' + (products.length > 1 ? 's' : '');
+      rendreBrouillons();
     } catch (err) {
       console.error('Error loading products:', err);
     }
@@ -2329,6 +2397,8 @@
 
   // --- PRODUCT MODAL ---
   function openAddModal() {
+    // Un formulaire ouvert a la main n'est jamais un brouillon importe.
+    BROUILLON_OUVERT = null;
     isEditMode = false;
     editProductId = null;
     document.getElementById('modalTitle').textContent = 'Ajouter un produit';
@@ -2358,6 +2428,7 @@
 
   function openEditModal(encoded) {
     const p = JSON.parse(decodeURIComponent(encoded));
+    BROUILLON_OUVERT = null;
     isEditMode = true;
     editProductId = p.id;
     document.getElementById('modalTitle').textContent = 'Modifier : ' + p.name;
@@ -3243,6 +3314,13 @@
         err.style.display = 'block';
         return;
       }
+      // Produit importe de Shopify : les quantites ne viennent pas avec lui.
+      if (stockVidePourBrouillon()) {
+        err.innerHTML = '<div>Indique ton stock : Shopify ne donne pas les quantités.</div>';
+        err.style.display = 'block';
+        pointerChamp('sizeGrid');
+        return;
+      }
       err.style.display = 'none';
       body.sizes_stock = lireStockSaisi();
     }
@@ -3268,6 +3346,7 @@
         return;
       }
       closeModal();
+      if (!isEditMode) brouillonSoumis();
       if (!isEditMode) {
         showToast('✓ Nouveau produit soumis — UNEEK validera avant publication');
       } else if (data.stock_only) {
@@ -3565,6 +3644,328 @@
       }
     });
     return fautives;
+  }
+
+  // --- IMPORT SHOPIFY (2 decembre 2026) ---
+  // Une marque arrive avec 20 ou 25 produits sur Shopify : les saisir un par
+  // un prenait une heure. On lit son catalogue public, on en fait des
+  // BROUILLONS, et chaque brouillon s'ouvre dans le formulaire habituel,
+  // pre-rempli. Le createur verifie, complete (composition, stock...) et
+  // clique « Soumettre » : c'est le chemin normal, avec toutes ses regles,
+  // et la validation par UNEEK. Rien ne part sans lui.
+  //
+  // Les brouillons vivent dans ce navigateur (localStorage, par marque) :
+  // le createur peut en completer cinq aujourd'hui et le reste demain.
+  // Shopify ne publie pas les quantites en stock : elles restent a saisir.
+  var CATALOGUE_SHOPIFY = [];
+  var BOUTIQUE_SHOPIFY = '';
+  var BROUILLONS = [];
+  var BROUILLONS_MARQUE = null;
+  var BROUILLON_OUVERT = null;
+
+  function cleBrouillons() {
+    return 'uneek_import_' + (currentBrand && currentBrand.id ? currentBrand.id : 'x');
+  }
+
+  function chargerBrouillons() {
+    var marque = currentBrand && currentBrand.id;
+    if (BROUILLONS_MARQUE === marque) return;
+    BROUILLONS_MARQUE = marque;
+    BROUILLONS = [];
+    try {
+      var lu = JSON.parse(localStorage.getItem(cleBrouillons()) || '[]');
+      if (Array.isArray(lu)) BROUILLONS = lu.filter(function (b) { return b && typeof b === 'object' && b.nom; });
+    } catch (e) { BROUILLONS = []; }
+  }
+
+  function enregistrerBrouillons() {
+    try { localStorage.setItem(cleBrouillons(), JSON.stringify(BROUILLONS)); } catch (e) { /* stockage plein ou interdit : la liste vit jusqu'a la fermeture */ }
+  }
+
+  function boutiqueEnPause() {
+    var s = currentBrand && (currentBrand.status || currentBrand.statut);
+    return String(s || 'active').toLowerCase() === 'blocked';
+  }
+
+  function ouvrirImport() {
+    if (boutiqueEnPause()) {
+      showToast("Boutique en pause : impossible d'ajouter un produit.", true);
+      return;
+    }
+    chargerBrouillons();
+    document.getElementById('imp-etape2').style.display = 'none';
+    document.getElementById('imp-msg').style.display = 'none';
+    document.getElementById('imp-liste').innerHTML = '';
+    // Memes choix que le formulaire produit : on les recopie plutot que de
+    // les ecrire deux fois (une liste qui evolue d'un cote seulement...).
+    var coupe = document.getElementById('imp-coupe');
+    coupe.innerHTML = document.getElementById('f-coupe').innerHTML;
+    coupe.value = '';
+    var ent = document.getElementById('imp-entretien');
+    ent.innerHTML = document.getElementById('f-entretien').innerHTML;
+    ent.querySelectorAll('input[type=checkbox]').forEach(function (c) { c.checked = false; });
+    ['imp-composition', 'imp-coupe-precision', 'imp-mannequin', 'imp-fabrique'].forEach(function (id) {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('importModal').classList.add('show');
+    setTimeout(function () { document.getElementById('imp-url').focus(); }, 50);
+  }
+
+  function fermerImport() { document.getElementById('importModal').classList.remove('show'); }
+
+  function direImport(texte, erreur) {
+    var el = document.getElementById('imp-msg');
+    el.textContent = texte;
+    el.style.display = texte ? 'block' : 'none';
+    el.style.color = erreur ? 'var(--red)' : 'var(--gray-500)';
+  }
+
+  async function lireCatalogueShopify() {
+    var adresse = document.getElementById('imp-url').value.trim();
+    if (!adresse) { direImport("Colle l'adresse de ta boutique, par exemple maboutique.com", true); pointerChamp('imp-url'); return; }
+    var btn = document.getElementById('imp-lire');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var libelle = btn.textContent;
+    btn.textContent = 'Lecture…';
+    direImport('Lecture du catalogue…', false);
+    try {
+      var res = await fetch(API_BASE + '/creator/import-shopify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify({ action: 'lire', url: adresse })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok) { direImport(data.error || 'Lecture impossible', true); return; }
+      CATALOGUE_SHOPIFY = Array.isArray(data.produits) ? data.produits : [];
+      BOUTIQUE_SHOPIFY = data.boutique || '';
+      if (!CATALOGUE_SHOPIFY.length) { direImport('Aucun produit trouvé dans cette boutique.', true); return; }
+      direImport('', false);
+      rendreCatalogueShopify();
+    } catch (e) {
+      console.warn('[uneek] creator-v2.html / lireCatalogueShopify : appel reseau en echec', e);
+      direImport('Connexion impossible. Réessaie dans un instant.', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = libelle;
+    }
+  }
+
+  // Deja importe (brouillon en cours) ou deja en ligne sous le meme nom :
+  // decoche par defaut, pour ne pas creer de doublon.
+  function dejaChezUneek(p) {
+    var nom = String(p.nom || '').trim().toLowerCase();
+    var enBrouillon = BROUILLONS.some(function (b) { return b.cle === p.cle; });
+    var enLigne = (typeof loadedProducts !== 'undefined' && Array.isArray(loadedProducts) ? loadedProducts : [])
+      .some(function (x) { return String(x.name || '').trim().toLowerCase() === nom; });
+    return enBrouillon ? 'déjà en brouillon' : (enLigne ? 'déjà sur UNEEK' : '');
+  }
+
+  function rendreCatalogueShopify() {
+    var html = CATALOGUE_SHOPIFY.map(function (p, i) {
+      var deja = dejaChezUneek(p);
+      var photo = p.photos && p.photos[0] ? '<img src="' + esc(p.photos[0].url) + '" alt="">' : '<span class="imp-sansphoto"></span>';
+      var infos = [];
+      if (p.prix) infos.push('<span>€' + esc(p.prix) + '</span>');
+      if (p.couleurs && p.couleurs.length) infos.push('<span>' + esc(p.couleurs.join(', ')) + '</span>');
+      if (p.tailleUnique) infos.push('<span>Taille unique</span>');
+      else if (p.tailles && p.tailles.length) infos.push('<span>' + esc(p.tailles.join(' ')) + '</span>');
+      return '<label class="imp-ligne">'
+        + '<input type="checkbox" data-i="' + i + '"' + (deja ? '' : ' checked') + '>'
+        + photo
+        + '<span class="imp-infos"><span class="imp-nom">' + esc(p.nom) + '</span>'
+        + '<span class="imp-sous">' + infos.join(' · ') + '</span>'
+        + (deja ? '<span class="imp-deja">' + esc(deja) + '</span>' : '')
+        + '</span></label>';
+    }).join('');
+    document.getElementById('imp-liste').innerHTML = html;
+    document.getElementById('imp-tout').checked = CATALOGUE_SHOPIFY.every(function (p) { return !dejaChezUneek(p); });
+    document.getElementById('imp-resume').innerHTML = '<span>' + CATALOGUE_SHOPIFY.length + '</span> <span>produits trouvés sur</span> <strong>' + esc(BOUTIQUE_SHOPIFY) + '</strong>';
+    document.getElementById('imp-etape2').style.display = '';
+  }
+
+  function basculerToutImport(cb) {
+    document.querySelectorAll('#imp-liste input[type=checkbox]').forEach(function (c) { c.checked = cb.checked; });
+  }
+
+  function preparerImport() {
+    var choisis = [];
+    document.querySelectorAll('#imp-liste input[type=checkbox]').forEach(function (c) {
+      if (c.checked) choisis.push(CATALOGUE_SHOPIFY[parseInt(c.getAttribute('data-i'), 10)]);
+    });
+    choisis = choisis.filter(Boolean);
+    if (!choisis.length) { direImport('Coche au moins un produit.', true); return; }
+    // Les valeurs communes ne remplacent jamais ce qu'on a trouve dans la
+    // fiche du produit : elles comblent seulement les trous.
+    var val = function (id) { return (document.getElementById(id).value || '').trim(); };
+    var entretien = [];
+    document.querySelectorAll('#imp-entretien input[type=checkbox]').forEach(function (c) { if (c.checked) entretien.push(c.value); });
+    var ajoutes = 0;
+    choisis.forEach(function (p) {
+      if (BROUILLONS.some(function (b) { return b.cle === p.cle; })) return;
+      var d = {};
+      var compo = p.composition || val('imp-composition');
+      if (compo) d.composition = compo;
+      if (val('imp-coupe')) d.coupe = val('imp-coupe');
+      if (val('imp-coupe-precision')) d.coupe_precision = val('imp-coupe-precision');
+      if (entretien.length) d.entretien = entretien.slice();
+      if (val('imp-mannequin')) d.mannequin = val('imp-mannequin');
+      var fab = p.fabrique || val('imp-fabrique');
+      if (fab) d.fabrique = fab;
+      var b = JSON.parse(JSON.stringify(p));
+      b.details = d;
+      b.boutique = BOUTIQUE_SHOPIFY;
+      b.photosCopiees = !(b.photos && b.photos.length);
+      BROUILLONS.push(b);
+      ajoutes++;
+    });
+    enregistrerBrouillons();
+    fermerImport();
+    rendreBrouillons();
+    showToast(ajoutes + ' produit(s) prêt(s) à compléter');
+    var zone = document.getElementById('importBrouillons');
+    if (zone && zone.scrollIntoView) zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // Ce qui manque encore a un brouillon, pour la liste.
+  function manquesBrouillon(b) {
+    var m = [];
+    if (!b.details || !b.details.composition) m.push('composition');
+    if (!b.photos || b.photos.length < 2) m.push('photos');
+    if (!b.tailleUnique && !(b.tailles && b.tailles.length)) m.push('tailles');
+    return m;
+  }
+
+  function rendreBrouillons() {
+    chargerBrouillons();
+    var zone = document.getElementById('importBrouillons');
+    if (!zone) return;
+    if (!BROUILLONS.length) { zone.innerHTML = ''; return; }
+    var lignes = BROUILLONS.map(function (b, i) {
+      var photo = b.photos && b.photos[0] ? '<img src="' + esc(b.photos[0].url) + '" alt="">' : '<span class="imp-sansphoto"></span>';
+      var puces = manquesBrouillon(b).map(function (x) {
+        return '<span class="badge badge-orange">' + esc(x === 'composition' ? 'Composition à saisir' : x === 'photos' ? 'Photos à ajouter' : 'Tailles à choisir') + '</span>';
+      });
+      puces.push('<span class="badge badge-blue">Stock à saisir</span>');
+      if (b.taillesInconnues && b.taillesInconnues.length) {
+        puces.push('<span class="badge badge-red">' + esc('Tailles hors liste UNEEK : ' + b.taillesInconnues.join(', ')) + '</span>');
+      }
+      return '<div class="imp-brouillon">' + photo
+        + '<div class="imp-infos"><span class="imp-nom">' + esc(b.nom) + '</span>'
+        + '<span class="imp-sous">' + (b.prix ? '€' + esc(b.prix) + ' · ' : '') + esc(b.categorie || '') + '</span>'
+        + '<span class="imp-puces">' + puces.join('') + '</span></div>'
+        + '<div class="imp-actions"><button class="btn-add" onclick="ouvrirBrouillon(' + i + ')">Compléter</button>'
+        + '<button class="btn-delete" onclick="retirerBrouillon(' + i + ')">Retirer</button></div></div>';
+    }).join('');
+    zone.innerHTML = '<div class="card imp-carte"><div class="card-header"><span><span>Import Shopify</span> · <span>'
+      + BROUILLONS.length + '</span> <span>à compléter</span></span>'
+      + '<button class="btn-delete" onclick="viderBrouillons()">Tout retirer</button></div>'
+      + '<p class="imp-aide">Chaque produit s\'ouvre pré-rempli. Vérifie le prix, complète ce qui manque et indique ton stock (Shopify ne donne pas les quantités), puis clique sur Soumettre. UNEEK valide ensuite, comme d\'habitude.</p>'
+      + lignes + '</div>';
+  }
+
+  function retirerBrouillon(i) {
+    BROUILLONS.splice(i, 1);
+    enregistrerBrouillons();
+    rendreBrouillons();
+  }
+
+  function viderBrouillons() {
+    ask('Retirer tous les produits importés ?',
+        "Les brouillons non soumis seront effacés. Les produits déjà soumis ne sont pas touchés.",
+        'Tout retirer',
+        function () { closeAsk(); BROUILLONS = []; enregistrerBrouillons(); rendreBrouillons(); });
+  }
+
+  // Les photos restent chez Shopify jusqu'a l'ouverture du brouillon : on les
+  // copie alors dans le stockage UNEEK, pour qu'elles ne disparaissent pas si
+  // la marque les retire de sa boutique. Une copie ratee garde l'adresse
+  // Shopify : le produit s'affiche quand meme.
+  async function copierPhotosBrouillon(b) {
+    if (b.photosCopiees || !b.photos || !b.photos.length) { b.photosCopiees = true; return; }
+    try {
+      var res = await fetch(API_BASE + '/creator/import-shopify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify({ action: 'photos', urls: b.photos.map(function (p) { return p.url; }) })
+      });
+      var data = await res.json().catch(function () { return {}; });
+      if (!res.ok || !Array.isArray(data.urls)) return;
+      b.photos.forEach(function (p, k) { if (data.urls[k]) p.url = data.urls[k]; });
+      b.photosCopiees = true;
+      enregistrerBrouillons();
+    } catch (e) {
+      console.warn('[uneek] creator-v2.html / copierPhotosBrouillon : appel reseau en echec', e);
+    }
+  }
+
+  var OUVERTURE_BROUILLON = false;
+  async function ouvrirBrouillon(i) {
+    if (OUVERTURE_BROUILLON) return;
+    var b = BROUILLONS[i];
+    if (!b) return;
+    OUVERTURE_BROUILLON = true;
+    try {
+      if (!b.photosCopiees) {
+        showToast('Copie des photos…');
+        await copierPhotosBrouillon(b);
+      }
+      openAddModal();
+      BROUILLON_OUVERT = b.cle;
+      document.getElementById('modalTitle').textContent = 'Importer : ' + b.nom;
+      document.getElementById('f-name').value = b.nom || '';
+      document.getElementById('f-price').value = b.prix || '';
+      var cat = document.getElementById('f-cat');
+      if (b.categorie && Array.prototype.some.call(cat.options, function (o) { return o.value === b.categorie; })) cat.value = b.categorie;
+      document.getElementById('f-desc').value = b.description || '';
+      remplirDetails(b.details || {});
+      peuplerCouleurs(Array.isArray(b.couleurs) ? b.couleurs : [], true);
+      var cbUnique = document.getElementById('tailleUnique');
+      if (cbUnique) cbUnique.checked = !!b.tailleUnique;
+      document.querySelectorAll('#sizeChecks input').forEach(function (cb) {
+        cb.checked = !b.tailleUnique && Array.isArray(b.tailles) && b.tailles.indexOf(cb.value) !== -1;
+      });
+      basculerTailleUnique();
+      selectedImages = (b.photos || []).map(function (p) { return p.url; }).slice(0, MAX_IMAGES);
+      selectedImageColors = (b.photos || []).map(function (p) { return p.couleur || null; }).slice(0, MAX_IMAGES);
+      renderImagePreviews();
+      var dispo = Object.keys(b.disponibles || {}).map(function (k) {
+        var x = k.split('|');
+        return (x[0] ? x[0] + ' ' : '') + x[1];
+      });
+      var note = '<div><strong>Importé depuis Shopify.</strong></div>'
+        + '<div>Vérifie le prix (en euros) et indique ton stock : Shopify ne donne pas les quantités.</div>';
+      if (dispo.length) note += '<div>Disponible sur ta boutique : ' + esc(dispo.join(', ')) + '</div>';
+      if (b.taillesInconnues && b.taillesInconnues.length) {
+        note += '<div>Tailles hors de la liste UNEEK, non reprises : ' + esc(b.taillesInconnues.join(', ')) + '</div>';
+      }
+      if (b.autresOptions && b.autresOptions.length) {
+        note += '<div>Options non reprises : ' + esc(b.autresOptions.join(', ')) + '</div>';
+      }
+      note += '<div>Soumis pour validation par UNEEK avant publication.</div>';
+      document.getElementById('modalNote').innerHTML = note;
+    } finally {
+      OUVERTURE_BROUILLON = false;
+    }
+  }
+
+  // Appele apres un envoi reussi : le brouillon a fait son travail.
+  function brouillonSoumis() {
+    if (BROUILLON_OUVERT === null) return;
+    var cle = BROUILLON_OUVERT;
+    BROUILLON_OUVERT = null;
+    BROUILLONS = BROUILLONS.filter(function (b) { return b.cle !== cle; });
+    enregistrerBrouillons();
+    rendreBrouillons();
+  }
+
+  // Un brouillon importe arrive sans quantites : on refuse un stock tout a 0,
+  // sinon le produit partirait en validation sans rien a vendre.
+  function stockVidePourBrouillon() {
+    if (BROUILLON_OUVERT === null) return false;
+    var total = 0;
+    document.querySelectorAll('#sizeGrid .stock-cell input').forEach(function (inp) { total += parseInt(inp.value) || 0; });
+    return total === 0;
   }
 
   // --- SHIP ORDER ---
