@@ -16,6 +16,18 @@ const REPLY_TO = process.env.EMAIL_REPLY_TO || "contact@uneek.store";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "contact@uneek.store";
 const SITE = process.env.SITE_URL || "https://uneek.store";
 
+// Copie cachee (5 decembre 2026, demande d'Axel) : chaque e-mail envoye a un
+// createur part aussi, en copie cachee, a contact@uneek.store — les e-mails
+// de Resend n'apparaissent pas dans les « Envoyes » de la boite.
+// Le createur ne voit pas cette copie. Exception volontaire : le code de
+// changement de mot de passe, qui ne doit exister que chez son destinataire.
+// Variable Vercel EMAIL_COPIE_CREATEURS pour changer d'adresse ; "-" coupe.
+export function copieCreateurs() {
+  const v = String(process.env.EMAIL_COPIE_CREATEURS || "").trim();
+  if (v === "-") return undefined;
+  return v || ADMIN_EMAIL;
+}
+
 // --- outils ---------------------------------------------------------------
 
 // Toute donnee venant d'un client ou d'un createur passe par la.
@@ -169,7 +181,7 @@ export function destinataireAutorise(adresse) {
 // ailleurs : les e-mails existants ne changent pas d'un octet.
 // "scheduledAt" (3 decembre 2026) : envoi differe par Resend, au format
 // "in 1 min" ou date ISO. Absent partout ailleurs : envoi immediat.
-export async function envoyer({ to, subject, html, replyTo, attachments, scheduledAt }) {
+export async function envoyer({ to, subject, html, replyTo, attachments, scheduledAt, bcc }) {
   if (!to) {
     console.warn("[email] destinataire manquant — e-mail non envoyé :", subject);
     return { sent: false, reason: "no_recipient" };
@@ -211,6 +223,10 @@ export async function envoyer({ to, subject, html, replyTo, attachments, schedul
         // La cle n'apparait dans la requete que s'il y a vraiment un fichier.
         ...(Array.isArray(attachments) && attachments.length ? { attachments } : {}),
         ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
+        // Pas de copie a soi-meme : si le destinataire est deja l'adresse de
+        // copie, on n'ajoute rien (sinon l'e-mail arriverait en double).
+        ...(bcc && !permis.map((a) => String(a).toLowerCase()).includes(String(bcc).toLowerCase())
+          ? { bcc: [bcc] } : {}),
       }),
     });
 
@@ -353,6 +369,7 @@ export async function nouvelleCommandeCreateur(destinataire, nomCreateur, order,
     to: destinataire,
     subject: t("n_sujet", lg, { numero: order.order_number || "" }),
     html: gabarit(t("n_titre", lg), corps, null, lg),
+    bcc: copieCreateurs(),
   });
 }
 
@@ -395,6 +412,7 @@ export async function candidatureAcceptee(destinataire, contactName, brandName, 
     to: destinataire,
     subject: "Bienvenue chez UNEEK — ton code d\'accès",
     html: gabarit("Bienvenue chez UNEEK", corps),
+    bcc: copieCreateurs(),
   });
 }
 
@@ -476,6 +494,7 @@ export async function bienDemarrer(destinataire, contactName, brandName, immedia
     subject: "UNEEK \u2014 ta boutique pr\u00eate en 3 \u00e9tapes",
     html: gabarit("Ta boutique, pr\u00eate en 3 \u00e9tapes", corps),
     scheduledAt: immediat ? undefined : "in 1 min",
+    bcc: copieCreateurs(),
   });
 }
 
@@ -561,6 +580,7 @@ export async function reponseValidation(destinataire, nomCreateur, info, langue)
       ? t(estNouveau ? "v_sujet_produit" : "v_sujet_modif", lg, { nom: nomProduit })
       : t("v_sujet_refus", lg, { nom: nomProduit }),
     html: gabarit(approuve ? t("v_titre_ok", lg) : t("v_titre_non", lg), corps, null, lg),
+    bcc: copieCreateurs(),
   });
 }
 

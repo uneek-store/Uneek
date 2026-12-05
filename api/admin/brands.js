@@ -10,7 +10,7 @@ import { controlerAcces } from "../lib/session.js";
 // inventee aurait ecrit a une vraie personne. Elle utilisait aussi un autre
 // expediteur (onboarding@resend.dev). Tout passe par le module commun.
 import { envoyer, alerteAdmin, esc } from "../lib/email.js";
-import { bienDemarrer } from "../lib/email.js";
+import { bienDemarrer, copieCreateurs } from "../lib/email.js";
 import { formuleValide } from "../lib/formules.js";
 
 export default async function handler(req, res) {
@@ -305,6 +305,7 @@ export default async function handler(req, res) {
         // la mise en page de l'e-mail.
         emailResult = await envoyer({
           to: creatorEmail,
+          bcc: copieCreateurs(),
           subject: 'UNEEK — Votre marque a été retirée',
           html:
             '<div style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:20px">'
