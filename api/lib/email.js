@@ -404,7 +404,9 @@ export async function candidatureAcceptee(destinataire, contactName, brandName, 
 //    envoi differe chez Resend (scheduledAt) : aucune attente cote serveur.
 //    Les libelles cites sont ceux de creator-v2.html : a tenir a jour si un
 //    bouton change de nom.
-export async function bienDemarrer(destinataire, contactName, brandName) {
+// "immediat" (5 decembre 2026) : envoi sans la minute d'attente, utilise par
+// le bouton « Envoyer le guide 3 etapes » de l'onglet Marques (api/admin/brands.js).
+export async function bienDemarrer(destinataire, contactName, brandName, immediat) {
   const corps =
     '<p style="margin:0 0 14px;font-size:16px">Bonjour '
     + esc((contactName || "").split(" ")[0]) + ',</p>'
@@ -473,7 +475,7 @@ export async function bienDemarrer(destinataire, contactName, brandName) {
     to: destinataire,
     subject: "UNEEK \u2014 ta boutique pr\u00eate en 3 \u00e9tapes",
     html: gabarit("Ta boutique, pr\u00eate en 3 \u00e9tapes", corps),
-    scheduledAt: "in 1 min",
+    scheduledAt: immediat ? undefined : "in 1 min",
   });
 }
 

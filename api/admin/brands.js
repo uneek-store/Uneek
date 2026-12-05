@@ -10,11 +10,12 @@ import { controlerAcces } from "../lib/session.js";
 // inventee aurait ecrit a une vraie personne. Elle utilisait aussi un autre
 // expediteur (onboarding@resend.dev). Tout passe par le module commun.
 import { envoyer, alerteAdmin, esc } from "../lib/email.js";
+import { bienDemarrer } from "../lib/email.js";
 import { formuleValide } from "../lib/formules.js";
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, PATCH, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
   if (req.method === "OPTIONS") return res.status(200).end();
@@ -60,6 +61,41 @@ export default async function handler(req, res) {
       return res.status(200).json(brands);
     } catch (err) {
       console.error("Admin brands GET error:", err);
+      return res.status(500).json({ error: "Erreur serveur" });
+    }
+  }
+
+  // --- POST { brand_id, action: "guide" } : (re)envoyer le guide 3 etapes ---
+  // (5 decembre 2026) Pour les createurs inscrits avant la mise en place de
+  // l'e-mail automatique. Le destinataire est lu en base, jamais dans la
+  // requete : le bouton ne peut ecrire qu'au createur de cette marque.
+  if (req.method === "POST") {
+    const { brand_id, action } = req.body || {};
+    if (!brand_id || action !== "guide") {
+      return res.status(400).json({ error: "brand_id et action \"guide\" requis" });
+    }
+    try {
+      const { data: b, error } = await supabaseAdmin
+        .from("brands")
+        .select("id, name, email, creator_accounts(full_name, email)")
+        .eq("id", brand_id)
+        .maybeSingle();
+      if (error) {
+        console.error("Guide brand read error:", error);
+        return res.status(500).json({ error: "Erreur serveur" });
+      }
+      if (!b) return res.status(404).json({ error: "Marque introuvable" });
+      const compte = (b.creator_accounts && b.creator_accounts[0]) || {};
+      const adresse = compte.email || b.email || "";
+      if (!adresse) return res.status(409).json({ error: "Aucune adresse e-mail pour cette marque" });
+
+      const r = await bienDemarrer(adresse, compte.full_name || "", b.name, true);
+      if (!r || !r.sent) {
+        return res.status(502).json({ error: "E-mail non envoyé (" + ((r && r.reason) || "inconnu") + ")" });
+      }
+      return res.status(200).json({ success: true, to: adresse });
+    } catch (err) {
+      console.error("Guide brand error:", err);
       return res.status(500).json({ error: "Erreur serveur" });
     }
   }

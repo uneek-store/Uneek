@@ -139,6 +139,11 @@
       font-family: inherit; font-size: 12px; color: var(--gray-600); padding: 5px 10px;
       cursor: pointer; margin-right: 6px; }
     .btn-pause:hover { border-color: var(--black); color: var(--black); }
+    .btn-guide { background: transparent; border: 1px solid var(--gray-200); border-radius: 7px;
+      font-family: inherit; font-size: 12px; color: var(--gray-600); padding: 5px 10px;
+      cursor: pointer; margin-right: 6px; }
+    .btn-guide:hover { border-color: var(--black); color: var(--black); }
+    .btn-guide:disabled { opacity: .5; cursor: default; }
     tr.marque-en-pause td { opacity: .55; }
     tr.marque-en-pause td:last-child, tr.marque-en-pause td:nth-child(5) { opacity: 1; }
 
@@ -797,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-03-rester-connecte';
+  const APP_VERSION = '2026-12-05-bouton-guide';
 
   async function checkAppVersion() {
     try {
@@ -3238,6 +3243,17 @@
         }
         var libelle = actif ? 'Mettre en pause' : 'Réactiver';
         if (b.textContent !== libelle) b.textContent = libelle;
+
+        // AJOUT 5 decembre 2026 : (re)envoyer le guide « 3 etapes » au createur.
+        if (!tr.querySelector('.btn-guide')) {
+          var nomG = (cases[0] && cases[0].textContent) || 'cette marque';
+          var g = document.createElement('button');
+          g.className = 'btn-guide';
+          g.type = 'button';
+          g.textContent = 'Envoyer le guide 3 étapes';
+          g.addEventListener('click', function () { demanderGuide(id, nomG, g); });
+          cases[5].insertBefore(g, b.nextSibling);
+        }
       });
     } finally {
       if (obs) brancher();
@@ -3270,6 +3286,38 @@
         'green',
         function () { basculer(id, true); }
       );
+    }
+  }
+
+  function demanderGuide(id, nom, bouton) {
+    if (typeof showConfirm !== 'function') return;
+    showConfirm(
+      'Envoyer le guide 3 étapes ?',
+      'Le créateur de « ' + nom + ' » va recevoir maintenant l\'e-mail « Ta boutique, prête en 3 étapes » : '
+      + 'ajouter ses produits, relier son compte bancaire, habiller sa page, et comment se reconnecter.',
+      'green',
+      function () { envoyerGuide(id, bouton); }
+    );
+  }
+
+  async function envoyerGuide(id, bouton) {
+    if (bouton) bouton.disabled = true;
+    try {
+      var res = await fetch(API_BASE + '/admin/brands', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify({ brand_id: id, action: 'guide' })
+      });
+      var data = await res.json();
+      if (!res.ok || !data.success) {
+        showToast('Erreur : ' + ((data && data.error) || 'échec'), 'red');
+        return;
+      }
+      showToast('✓ Guide envoyé à ' + data.to, 'green');
+    } catch (err) {
+      showToast('Erreur : ' + err.message, 'red');
+    } finally {
+      if (bouton) bouton.disabled = false;
     }
   }
 
