@@ -1304,7 +1304,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-03-rester-connecte';
+  const APP_VERSION = '2026-12-08-pastilles-couleurs';
 
   async function checkAppVersion() {
     try {
@@ -1818,12 +1818,61 @@
     return c.charAt(0).toUpperCase() + c.slice(1);
   }
 
+  // Une couleur hors liste (8 decembre 2026) : un import Shopify amene des noms
+  // comme "Navy Blue", "Blue Grey", "Lake Blue", "Dark Green", "Wash Black".
+  // Avant, leur pastille etait multicolore. On devine la teinte a partir des
+  // mots du nom ; le NOM affiche ne change pas. Rien trouve : null, et la
+  // pastille reste multicolore comme avant (ex. "Starry").
+  var TEINTES_COMPOSEES = [
+    ['navy', '#1B2A4A'], ['marine', '#1B2A4A'],
+    ['blue grey', '#6B7B8C'], ['blue gray', '#6B7B8C'], ['grey blue', '#6B7B8C'],
+    ['gray blue', '#6B7B8C'], ['bleu gris', '#6B7B8C'], ['slate', '#6B7B8C'],
+    ['lake', '#3B6E9E'], ['ocean', '#2B5F8A'], ['petrol', '#1F5560'],
+    ['sky', '#8FBCE6'], ['light blue', '#8FBCE6'], ['baby blue', '#8FBCE6'], ['bleu clair', '#8FBCE6'],
+    ['dark green', '#1F4D33'], ['forest', '#1F4D33'], ['bottle', '#1F4D33'], ['vert fonce', '#1F4D33'],
+    ['olive', '#6E7245'], ['sage', '#9CAF88'], ['mint', '#A8DCC4'],
+    ['wash black', '#3A3A3A'], ['washed black', '#3A3A3A'], ['faded black', '#3A3A3A'],
+    ['vintage black', '#3A3A3A'], ['charcoal', '#3A3A3A'], ['anthracite', '#3A3A3A'],
+    ['off white', '#F1EADA'], ['cream', '#F1EADA'], ['ivory', '#F1EADA'],
+    ['sand', '#C2B29A'], ['taupe', '#A39382'], ['camel', '#B5835A'], ['chocolate', '#4A2E1F'],
+    ['wine', '#6E1A2B'], ['maroon', '#6E1A2B'], ['lilac', '#B9A3D6'], ['lavender', '#B9A3D6']
+  ];
+  var TEINTES_SIMPLES = {
+    black: 'noir', noir: 'noir', white: 'blanc', blanc: 'blanc',
+    grey: 'gris', gray: 'gris', gris: 'gris', blue: 'bleu', bleu: 'bleu',
+    green: 'vert', vert: 'vert', red: 'rouge', rouge: 'rouge', pink: 'rose', rose: 'rose',
+    brown: 'marron', marron: 'marron', yellow: 'jaune', jaune: 'jaune', orange: 'orange',
+    purple: 'violet', violet: 'violet', beige: 'beige', khaki: 'kaki', kaki: 'kaki',
+    burgundy: 'bordeaux', bordeaux: 'bordeaux', silver: 'argente', gold: 'dore'
+  };
+  function teinteDevinee(v) {
+    if (v == null) return null;
+    var n = ' ' + String(v).toLowerCase()
+      .replace(/[àâä]/g, 'a').replace(/[éèêë]/g, 'e')
+      .replace(/[^a-z]+/g, ' ').trim() + ' ';
+    for (var i = 0; i < TEINTES_COMPOSEES.length; i++) {
+      if (n.indexOf(' ' + TEINTES_COMPOSEES[i][0] + ' ') !== -1) return TEINTES_COMPOSEES[i][1];
+    }
+    // Sinon le DERNIER mot de couleur connu : "Ice Blue" donne bleu.
+    var mots = n.trim().split(' ');
+    for (var j = mots.length - 1; j >= 0; j--) {
+      var code = TEINTES_SIMPLES[mots[j]];
+      if (code) {
+        for (var k = 0; k < COULEURS_UNEEK.length; k++) {
+          if (COULEURS_UNEEK[k].code === code) return COULEURS_UNEEK[k].hex;
+        }
+      }
+    }
+    return null;
+  }
+
   function hexCouleur(v) {
     var c = codeCouleur(v);
     for (var i = 0; i < COULEURS_UNEEK.length; i++) {
       if (COULEURS_UNEEK[i].code === c) return COULEURS_UNEEK[i].hex;
     }
-    return null;
+    if (c === 'multicolore') return null;
+    return teinteDevinee(c);
   }
 
   // La pastille. Le blanc et l'ecru ont besoin d'un contour pour exister sur
