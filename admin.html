@@ -802,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-fond-produits-en-ligne';
+  const APP_VERSION = '2026-12-08-fond-gris-clair';
 
   async function checkAppVersion() {
     try {
@@ -2490,7 +2490,7 @@
     if (!enSerie && PP) {
       PP.envoi = '';
       if (resultat === 'ok') showToast('✓ Fond ajusté — clique « Enregistrer » pour le mettre en ligne', 'green');
-      else if (resultat === 'deja') showToast('Cette photo n\'a pas de fond blanc pur : rien changé', 'green');
+      else if (resultat === 'deja') showToast('Rien à changer : le fond est déjà ajusté (ou ce n\'est pas un fond blanc)', 'green');
       dessinerPhotosProduit();
     }
     return resultat;
@@ -2961,6 +2961,9 @@
   }
 
   // --- AJUSTER LE FOND (8 decembre 2026) ----------------------------------
+  // Mis a jour le 8 decembre au soir : un fond gris tres clair (239, photos
+  // Gentes STARY / SLEEP LESS) n'etait pas reconnu, et la bande ajoutee
+  // (247) se voyait contre ce gris. Le niveau du fond est maintenant lu au bord.
   // Certaines marques envoient des photos sur un blanc pur (255). Le site
   // est pense pour un blanc casse : celui des photos TalCual, mesure a 247.
   // On ne touche QUE le fond : on part des bords de la photo et on avance
@@ -2980,19 +2983,25 @@
     x.fillRect(0, 0, w, h);
     x.drawImage(bitmap, 0, 0);
     var img = x.getImageData(0, 0, w, h), d = img.data, n = w * h;
-    var fond = new Uint8Array(n);
+    // ref[i] = niveau du fond d'ou vient ce pixel (0 = pas du fond). Un fond
+    // n'est pas toujours blanc pur : certaines marques shootent sur un gris
+    // tres clair (239). On part du niveau trouve au bord, pas d'une valeur fixe.
+    var ref = new Uint8Array(n);
     var pile = new Int32Array(n);
     var haut = 0;
-    var blanc = function (i) {
+    var clairNeutre = function (i) {
       var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
       var mi = Math.min(r, g, b), ma = Math.max(r, g, b);
-      return mi >= 240 && ma - mi <= 10;
+      return mi >= 215 && ma - mi <= 12;
     };
+    var niveau = function (i) { return (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; };
     var proche = function (a, b) {
       return Math.abs(d[a * 4] - d[b * 4]) + Math.abs(d[a * 4 + 1] - d[b * 4 + 1])
         + Math.abs(d[a * 4 + 2] - d[b * 4 + 2]) <= 6;
     };
-    var semer = function (i) { if (!fond[i] && blanc(i)) { fond[i] = 1; pile[haut++] = i; } };
+    var semer = function (i) {
+      if (!ref[i] && clairNeutre(i)) { ref[i] = Math.max(1, Math.round(niveau(i))); pile[haut++] = i; }
+    };
     for (var px = 0; px < w; px++) { semer(px); semer((h - 1) * w + px); }
     for (var py = 0; py < h; py++) { semer(py * w); semer(py * w + w - 1); }
     var bord = haut;
@@ -3001,33 +3010,34 @@
       var voisins = [cx > 0 ? i - 1 : -1, cx < w - 1 ? i + 1 : -1, cy > 0 ? i - w : -1, cy < h - 1 ? i + w : -1];
       for (var k = 0; k < 4; k++) {
         var j = voisins[k];
-        if (j >= 0 && !fond[j] && blanc(j) && proche(i, j)) { fond[j] = 1; pile[haut++] = j; }
+        // Un pixel rejoint le fond s'il est clair et neutre, lisse avec son
+        // voisin, et pas trop loin du niveau de depart (ombre douce comprise).
+        // Le contour d'un vetement, meme blanc, casse une de ces conditions.
+        if (j >= 0 && !ref[j] && clairNeutre(j) && proche(i, j) && Math.abs(niveau(j) - ref[i]) <= 24) {
+          ref[j] = ref[i]; pile[haut++] = j;
+        }
       }
     }
     var total = 0;
-    for (var t = 0; t < n; t++) total += fond[t];
-    // Moins d'un tiers du tour de la photo en blanc pur : ce n'est pas une
-    // photo sur fond blanc (deja colore, mise en situation). On n'y touche pas.
+    for (var t = 0; t < n; t++) if (ref[t]) total++;
     if (bord < (2 * (w + h)) / 3 || total < n * 0.08) return null;
-    var f = FOND_CIBLE / 255;
-    // Le fond, plus un liseré d'un pixel autour (l'anticrenelage du contour),
-    // a demi-dose, pour ne pas laisser de halo blanc autour du vetement.
+    // Le fond est amene au blanc casse du site ; ses ombres gardent leur
+    // proportion. Le liseré d'un pixel autour du vetement, a demi-dose.
+    var change = 0;
     for (var p = 0; p < n; p++) {
-      var dose = 0;
-      if (fond[p]) dose = 1;
-      else {
+      var r0 = ref[p], dose = 1;
+      if (!r0) {
         var qx = p % w;
-        if ((qx > 0 && fond[p - 1]) || (qx < w - 1 && fond[p + 1]) || (p >= w && fond[p - w]) || (p < n - w && fond[p + w])) {
-          var mn = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]);
-          if (mn >= 200) dose = 0.5;
-        }
+        r0 = (qx > 0 && ref[p - 1]) || (qx < w - 1 && ref[p + 1]) || (p >= w && ref[p - w]) || (p < n - w && ref[p + w]) || 0;
+        if (!r0 || Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]) < 200) continue;
+        dose = 0.5;
       }
-      if (dose) {
-        var m = 1 - dose * (1 - f);
-        d[p * 4] = Math.round(d[p * 4] * m);
-        d[p * 4 + 1] = Math.round(d[p * 4 + 1] * m);
-        d[p * 4 + 2] = Math.round(d[p * 4 + 2] * m);
-      }
+      var m = 1 + dose * (FOND_CIBLE / r0 - 1);
+      if (Math.abs(m - 1) < 0.002) continue;
+      change++;
+      d[p * 4] = Math.min(255, Math.round(d[p * 4] * m));
+      d[p * 4 + 1] = Math.min(255, Math.round(d[p * 4 + 1] * m));
+      d[p * 4 + 2] = Math.min(255, Math.round(d[p * 4 + 2] * m));
     }
     x.putImageData(img, 0, 0);
     // AU FORMAT DU CADRE (8 decembre 2026) : le site montre les photos dans
@@ -3035,7 +3045,9 @@
     // autour (haut/bas, ou cotes), on ne zoome pas, on n'etire pas : le
     // vetement garde exactement ses pixels.
     var cible = 3 / 4;
-    if (Math.abs(w / h - cible) > 0.01) {
+    var aRecadrer = Math.abs(w / h - cible) > 0.01;
+    if (!change && !aRecadrer) return null; // deja au bon blanc et au bon format
+    if (aRecadrer) {
       var W = w, H = h;
       if (w / h > cible) H = Math.round(w / cible); else W = Math.round(h * cible);
       var c2 = document.createElement('canvas');
@@ -3091,7 +3103,7 @@
     if (!enSerie) {
       delete ENVOI_EN_COURS[id];
       if (resultat === 'ok') showToast('✓ Fond ajusté — publié seulement à l\'approbation', 'green');
-      else if (resultat === 'deja') showToast('Cette photo n\'a pas de fond blanc pur : rien changé', 'green');
+      else if (resultat === 'deja') showToast('Rien à changer : le fond est déjà ajusté (ou ce n\'est pas un fond blanc)', 'green');
       redessinerPhotos(id);
     }
     return resultat;
