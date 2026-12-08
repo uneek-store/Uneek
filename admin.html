@@ -802,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-ajuster-fond';
+  const APP_VERSION = '2026-12-08-couleur-des-photos';
 
   async function checkAppVersion() {
     try {
@@ -2628,6 +2628,19 @@
   // Couleur de chaque photo envoyee par le createur (8 decembre 2026), meme
   // index que ses photos. Une photo ajoutee par l'admin n'en a pas.
   const COULEURS_PHOTOS = {};
+  // Couleurs du produit de la demande, et les choix de l'admin par photo :
+  // { id: { index: 'Blue Grey' | null } }. Envoyes avec « Approuver ».
+  const COULEURS_PRODUIT = {};
+  const COULEURS_CHOIX = {};
+  function couleurDePhoto(id, idx) {
+    const ch = COULEURS_CHOIX[id];
+    if (ch && Object.prototype.hasOwnProperty.call(ch, idx)) return ch[idx];
+    return (COULEURS_PHOTOS[id] || [])[idx] || null;
+  }
+  function photoChoisirCouleur(id, idx, valeur) {
+    (COULEURS_CHOIX[id] = COULEURS_CHOIX[id] || {})[idx] = valeur || null;
+    redessinerPhotos(id);
+  }
   // Commission tapee par l'admin : survit au rafraichissement automatique.
   const COMM_SAISIE = {};
   const ORDRE_PHOTOS = {};
@@ -2661,9 +2674,8 @@
     const premiere = photos[ordre[0]];
     // Pastille de couleur sur chaque photo (8 decembre 2026) : l'admin voit
     // quelle photo va avec quelle couleur. Survol = nom de la couleur.
-    const couleurs = COULEURS_PHOTOS[id] || [];
     const pastillePhoto = function (idx, t) {
-      const col = couleurs[idx];
+      const col = couleurDePhoto(id, idx);
       if (!col) return '';
       return '<span title="' + esc(libelleCouleur(col)) + '" style="position:absolute;bottom:3px;left:3px;display:flex;pointer-events:auto">' + pastilleCouleur(col, t) + '</span>';
     };
@@ -2725,7 +2737,7 @@
       + '<button type="button" onclick="photosToutTelecharger(\'' + idJs + '\')" style="' + bouton + ';width:auto">Tout télécharger</button>'
       + '</div>'
       + '</div>'
-      + '<div style="font-size:11px;color:var(--gray-500);margin-bottom:10px;line-height:1.5">Télécharge une photo, retouche-la (fond blanc…), puis « Remplacer » : elle reprend la même place. Glisse pour changer l\'ordre. Rien n\'est publié avant « Approuver ».</div>'
+      + '<div style="font-size:11px;color:var(--gray-500);margin-bottom:10px;line-height:1.5">Choisis sous chaque photo sa couleur : sur le site, cliquer sur une couleur affiche sa photo. Télécharge une photo, retouche-la (fond blanc…), puis « Remplacer » : elle reprend la même place. Glisse pour changer l\'ordre. Rien n\'est publié avant « Approuver ».</div>'
       + (ENVOI_EN_COURS[id] ? '<div style="font-size:12px;color:var(--blue);margin-bottom:8px">' + esc(ENVOI_EN_COURS[id]) + '</div>' : '')
       + '<div style="display:flex;flex-wrap:wrap;gap:10px">';
     ordre.forEach(function (idx, pos) {
@@ -2740,6 +2752,7 @@
         + '</div>'
         + '<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">'
         + '<button type="button" onclick="photoTelecharger(\'' + idJs + '\',' + pos + ')" style="' + bouton + '">Télécharger</button>'
+        + couleurPhotoHTML(id, idx)
         + '<button type="button" onclick="photoAjusterFond(\'' + idJs + '\',' + pos + ')" title="Blanc pur du fond → blanc cassé du site" style="' + bouton + '">Ajuster le fond</button>'
         + '<label style="' + bouton + '">Remplacer<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="photoRemplacer(\'' + idJs + '\',' + pos + ',this)"></label>'
         + (ordre.length > 1 ? '<button type="button" onclick="photoRetirer(\'' + idJs + '\',' + pos + ')" style="' + bouton + ';color:var(--red)">Retirer</button>' : '')
@@ -2750,6 +2763,23 @@
       + '<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="photoAjouter(\'' + idJs + '\',this)"></label>'
       + '</div></div>';
     return html;
+  }
+
+  // Le choix de la couleur d'une photo, sous la photo (8 decembre 2026).
+  function couleurPhotoHTML(id, idx) {
+    const liste = COULEURS_PRODUIT[id] || [];
+    if (liste.length < 2) return '';
+    const actuelle = couleurDePhoto(id, idx);
+    const idJs = escJs(id);
+    return '<div style="display:flex;align-items:center;gap:4px">'
+      + (actuelle ? pastilleCouleur(actuelle, 12) : '<span style="width:12px;flex:none"></span>')
+      + '<select title="Couleur de cette photo" onchange="photoChoisirCouleur(\'' + idJs + '\',' + idx + ',this.value)"'
+      + ' style="flex:1;min-width:0;padding:4px 2px;font-size:11px;border:1px solid var(--gray-200);border-radius:6px;background:#fff;font-family:inherit">'
+      + '<option value=""' + (actuelle ? '' : ' selected') + '>Toutes couleurs</option>'
+      + liste.map(function (col) {
+          return '<option value="' + esc(col) + '"' + (col === actuelle ? ' selected' : '') + '>' + esc(libelleCouleur(col)) + '</option>';
+        }).join('')
+      + '</select></div>';
   }
 
   function nomFichierPhoto(id, pos, url) {
@@ -3190,6 +3220,9 @@
           const rempl = PHOTOS_REMPL[p.id] || {};
           PHOTOS_BASE_N[p.id] = photos.length;
           COULEURS_PHOTOS[p.id] = Array.isArray(c.image_colors) ? c.image_colors.slice() : [];
+          COULEURS_PRODUIT[p.id] = (c.sizes_stock && stockParCouleur(c.sizes_stock))
+            ? Object.keys(c.sizes_stock)
+            : (Array.isArray(c.variants) ? c.variants.filter(v => typeof v === 'string') : []);
           photos = photos.map(function (u, i) { return rempl[i] || u; })
             .concat((PHOTOS_AJOUTS[p.id] || []).filter(Boolean));
           PHOTOS_DEMANDE[p.id] = photos;
@@ -3296,12 +3329,13 @@
           (action === 'approve' && ordrePhotosAEnvoyer(id)) ? { image_order: ordrePhotosAEnvoyer(id) } : {},
           (action === 'approve' && commissionAEnvoyer(id) !== null) ? { commission_percent: commissionAEnvoyer(id) } : {},
           (action === 'approve' && photosRetouchees(id).remplacees) ? { image_replacements: photosRetouchees(id).remplacees } : {},
-          (action === 'approve' && photosRetouchees(id).ajoutees) ? { image_additions: photosRetouchees(id).ajoutees } : {}))
+          (action === 'approve' && photosRetouchees(id).ajoutees) ? { image_additions: photosRetouchees(id).ajoutees } : {},
+          (action === 'approve' && COULEURS_CHOIX[id] && Object.keys(COULEURS_CHOIX[id]).length) ? { image_color_set: COULEURS_CHOIX[id] } : {}))
       });
       const data = await res.json();
       // Un echec cote serveur etait affiche comme un succes : on le dit.
       if (!res.ok) { showToast('Erreur : ' + (data.error || res.status), 'red'); return; }
-      if (action === 'approve') { delete ORDRE_PHOTOS[id]; delete PHOTOS_DEMANDE[id]; delete PHOTOS_REMPL[id]; delete PHOTOS_AJOUTS[id]; delete GESTION_OUVERTE[id]; }
+      if (action === 'approve') { delete ORDRE_PHOTOS[id]; delete PHOTOS_DEMANDE[id]; delete PHOTOS_REMPL[id]; delete PHOTOS_AJOUTS[id]; delete GESTION_OUVERTE[id]; delete COULEURS_CHOIX[id]; }
       delete COMM_SAISIE[id];
       const card = document.getElementById('pending-' + id);
       if (card) { card.style.opacity = '0.3'; card.style.pointerEvents = 'none'; }

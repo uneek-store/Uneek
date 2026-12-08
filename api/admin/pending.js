@@ -131,7 +131,7 @@ export default async function handler(req, res) {
     // --- APPROUVER OU REJETER ---
     if (req.method === "POST") {
       const { edit_id, action, admin_note, commission_percent, product_id, image_order,
-        image_replacements, image_additions } = req.body;
+        image_replacements, image_additions, image_color_set } = req.body;
 
       // --- PUBLIER / DEPUBLIER UN PRODUIT ---
       if (action === "publish" || action === "unpublish") {
@@ -244,8 +244,31 @@ export default async function handler(req, res) {
               && image_additions.every(deChezNous)) {
             image_additions.forEach((u) => { liste.push(u); if (couleurs) couleurs.push(null); });
           }
+          // COULEUR DES PHOTOS choisie par l'admin (8 decembre 2026) : un import
+          // Shopify arrive souvent sans lien photo-couleur, et le client qui
+          // clique sur une couleur ne voyait pas la bonne photo. image_color_set
+          // = { index: couleur ou null }, index dans la liste ci-dessus (avant
+          // le rangement). Seules les couleurs du produit sont acceptees.
+          let couleursFinales = couleurs;
+          if (image_color_set && typeof image_color_set === "object" && !Array.isArray(image_color_set)) {
+            const permises = new Set();
+            const ss = c.sizes_stock;
+            if (ss && typeof ss === "object") {
+              const v0 = Object.keys(ss).map((k) => ss[k])[0];
+              if (v0 !== null && typeof v0 === "object" && !Array.isArray(v0)) Object.keys(ss).forEach((k) => permises.add(k));
+            }
+            if (Array.isArray(c.variants)) c.variants.forEach((v) => { if (typeof v === "string") permises.add(v); });
+            for (const k of Object.keys(image_color_set)) {
+              const i = Number(k);
+              const v = image_color_set[k];
+              if (!Number.isInteger(i) || i < 0 || i >= liste.length) continue;
+              if (v !== null && !(typeof v === "string" && permises.has(v))) continue;
+              if (!couleursFinales) couleursFinales = liste.map(() => null);
+              couleursFinales[i] = v;
+            }
+          }
           c.image_urls = liste;
-          if (couleurs) c.image_colors = couleurs;
+          if (couleursFinales) c.image_colors = couleursFinales;
           c.image_url = liste[0] || c.image_url;
         }
         // ORDRE DES PHOTOS choisi par l'admin dans la demande (2 novembre
