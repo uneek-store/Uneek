@@ -133,7 +133,8 @@ img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit
 /* PRODUCT GRID */
 .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px;}
 .product-card{cursor:pointer;position:relative;}
-.product-card-image{aspect-ratio:3/4;overflow:hidden;background:var(--gray-100);position:relative;border-radius:var(--radius-lg);margin-bottom:16px;}
+/* 8 decembre 2026 : fond = le blanc casse des photos (247, mesure sur TalCual, cible de « Ajuster le fond »). Avant #F5F5F5 : une bande se voyait sous les photos carrees. */
+.product-card-image{aspect-ratio:3/4;overflow:hidden;background:#F7F7F7;position:relative;border-radius:var(--radius-lg);margin-bottom:16px;}
 .product-card-image img{width:100%;height:100%;object-fit:contain;transition:transform 0.3s ease-out;will-change:transform;}
 .product-card:hover .product-card-image img{transform:scale(1.04);}
 /* LA DEUXIEME PHOTO AU SURVOL
@@ -1892,7 +1893,7 @@ function galerieHTML(p, couleur) {
           <div id="pd-thumbs" class="pd-thumbs-col">
             ${photos.map((u, i) => `<img src="${u}" alt="${p.name} ${i + 1}" onclick="switchProductImage(this,'${i}')" data-i="${i}" class="${i === depart ? 'actif' : ''}">`).join('')}
           </div>` : ''}
-          <div class="pd-imgwrap" style="position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--gray-100);border-radius:var(--radius-lg)"
+          <div class="pd-imgwrap" style="position:relative;aspect-ratio:3/4;overflow:hidden;background:#F7F7F7;border-radius:var(--radius-lg)"
                ontouchstart="pdTouchStart(event)" ontouchend="pdTouchEnd(event)">
             <img id="pd-main-img" data-i="${depart}" src="${principale}" alt="${p.name}" style="width:100%;height:100%;object-fit:cover;transition:transform 0.3s ease-out">
             ${plusieurs ? `

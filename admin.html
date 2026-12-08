@@ -802,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-couleur-des-photos';
+  const APP_VERSION = '2026-12-08-fond-produits-en-ligne';
 
   async function checkAppVersion() {
     try {
@@ -2403,7 +2403,8 @@
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px">'
       + '<div style="font-size:16px;font-weight:700">Photos — ' + esc(PP.nom) + '</div>'
       + '<button type="button" onclick="fermerPhotosProduit()" style="border:none;background:none;font-size:22px;cursor:pointer;line-height:1">&times;</button></div>'
-      + '<div style="font-size:12px;color:var(--gray-500);margin-bottom:14px;line-height:1.5">Remplace, ajoute, retire ou glisse les photos pour changer l\'ordre. La 1re est la photo principale. Rien ne change sur le site avant « Enregistrer ».</div>'
+      + '<div style="font-size:12px;color:var(--gray-500);margin-bottom:10px;line-height:1.5">Remplace, ajoute, retire ou glisse les photos pour changer l\'ordre. La 1re est la photo principale. Rien ne change sur le site avant « Enregistrer ».</div>'
+      + '<button type="button" onclick="ppAjusterFondTout()" title="Blanc pur du fond → blanc cassé du site, et photo mise au format du cadre (du fond est ajouté, rien n\'est coupé ni zoomé). Le vêtement n\'est pas touché." style="' + bouton + ';width:auto;margin-bottom:14px">Ajuster le fond de toutes</button>'
       + (PP.envoi ? '<div style="font-size:12px;color:var(--blue);margin-bottom:10px">' + esc(PP.envoi) + '</div>' : '')
       + '<div style="display:flex;flex-wrap:wrap;gap:12px">';
     PP.liste.forEach(function (e, pos) {
@@ -2416,6 +2417,7 @@
         + (nouvelle ? '<span style="position:absolute;bottom:4px;left:4px;background:var(--blue,#2563EB);color:#fff;font-size:9px;padding:1px 6px;border-radius:9px">nouvelle</span>' : '')
         + '</div>'
         + '<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">'
+        + '<button type="button" onclick="ppAjusterFond(' + pos + ')" title="Blanc pur du fond → blanc cassé du site" style="' + bouton + '">Ajuster le fond</button>'
         + '<label style="' + bouton + '">Remplacer<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="ppRemplacer(' + pos + ',this)"></label>'
         + (PP.liste.length > 1 ? '<button type="button" onclick="ppRetirer(' + pos + ')" style="' + bouton + ';color:var(--red)">Retirer</button>' : '')
         + '</div></div>';
@@ -2459,6 +2461,55 @@
     if (!f || !PP) return;
     const url = await ppEnvoyer(f);
     if (url && PP && PP.liste[pos]) PP.liste[pos].url = url;
+    dessinerPhotosProduit();
+  }
+
+  // « Ajuster le fond » sur un produit deja en ligne (8 decembre 2026) :
+  // meme reglage que dans « En attente ». La photo ajustee prend la place de
+  // l'ancienne (sa couleur suit) ; rien ne change sur le site avant
+  // « Enregistrer », et la photo d'origine reste dans le stockage.
+  async function ppAjusterFond(pos, enSerie) {
+    if (!PP || !PP.liste[pos]) return 'rien';
+    if (!enSerie) { PP.envoi = 'Ajustement du fond…'; dessinerPhotosProduit(); }
+    let resultat = 'rien';
+    try {
+      const r = await fetch(PP.liste[pos].url);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const fait = fondAjusteCanvas(await createImageBitmap(await r.blob()));
+      if (!fait) {
+        resultat = 'deja';
+      } else {
+        const blob = await new Promise(function (ok) { fait.canvas.toBlob(ok, 'image/jpeg', 0.92); });
+        const url = await ppEnvoyer(new File([blob], 'fond-ajuste.jpg', { type: 'image/jpeg' }));
+        if (url && PP && PP.liste[pos]) { PP.liste[pos].url = url; resultat = 'ok'; } else resultat = 'erreur';
+      }
+    } catch (e) {
+      showToast('Fond non ajusté : ' + e.message, 'red');
+      resultat = 'erreur';
+    }
+    if (!enSerie && PP) {
+      PP.envoi = '';
+      if (resultat === 'ok') showToast('✓ Fond ajusté — clique « Enregistrer » pour le mettre en ligne', 'green');
+      else if (resultat === 'deja') showToast('Cette photo n\'a pas de fond blanc pur : rien changé', 'green');
+      dessinerPhotosProduit();
+    }
+    return resultat;
+  }
+
+  async function ppAjusterFondTout() {
+    if (!PP) return;
+    let faites = 0, laissees = 0;
+    const n = PP.liste.length;
+    for (let pos = 0; pos < n; pos++) {
+      if (!PP) return;
+      PP.envoi = 'Ajustement du fond… photo ' + (pos + 1) + ' / ' + n;
+      dessinerPhotosProduit();
+      const r = await ppAjusterFond(pos, true);
+      if (r === 'ok') faites++; else laissees++;
+    }
+    if (!PP) return;
+    PP.envoi = '';
+    showToast('✓ Fond ajusté sur ' + faites + ' photo(s)' + (laissees ? ' — ' + laissees + ' laissée(s) telle(s) quelle(s)' : '') + '. Clique « Enregistrer » pour le mettre en ligne.', 'green');
     dessinerPhotosProduit();
   }
 
@@ -2733,7 +2784,7 @@
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
       + '<div style="font-size:12px;font-weight:600">Photos de la demande</div>'
       + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
-      + '<button type="button" onclick="photosAjusterFondTout(\'' + idJs + '\')" title="Remplace le blanc pur du fond par le blanc cassé du site. Le vêtement n\'est pas touché." style="' + bouton + ';width:auto">Ajuster le fond de toutes</button>'
+      + '<button type="button" onclick="photosAjusterFondTout(\'' + idJs + '\')" title="Blanc pur du fond → blanc cassé du site, et photo mise au format du cadre (du fond est ajouté, rien n\'est coupé ni zoomé). Le vêtement n\'est pas touché." style="' + bouton + ';width:auto">Ajuster le fond de toutes</button>'
       + '<button type="button" onclick="photosToutTelecharger(\'' + idJs + '\')" style="' + bouton + ';width:auto">Tout télécharger</button>'
       + '</div>'
       + '</div>'
@@ -2979,6 +3030,22 @@
       }
     }
     x.putImageData(img, 0, 0);
+    // AU FORMAT DU CADRE (8 decembre 2026) : le site montre les photos dans
+    // un cadre 3:4. Une photo carree y laissait une bande. On AJOUTE du fond
+    // autour (haut/bas, ou cotes), on ne zoome pas, on n'etire pas : le
+    // vetement garde exactement ses pixels.
+    var cible = 3 / 4;
+    if (Math.abs(w / h - cible) > 0.01) {
+      var W = w, H = h;
+      if (w / h > cible) H = Math.round(w / cible); else W = Math.round(h * cible);
+      var c2 = document.createElement('canvas');
+      c2.width = W; c2.height = H;
+      var x2 = c2.getContext('2d');
+      x2.fillStyle = 'rgb(' + FOND_CIBLE + ',' + FOND_CIBLE + ',' + FOND_CIBLE + ')';
+      x2.fillRect(0, 0, W, H);
+      x2.drawImage(c, Math.round((W - w) / 2), Math.round((H - h) / 2));
+      c = c2;
+    }
     return { canvas: c, part: total / n };
   }
 
