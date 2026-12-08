@@ -802,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-pastilles-couleurs';
+  const APP_VERSION = '2026-12-08-ajuster-fond';
 
   async function checkAppVersion() {
     try {
@@ -1340,6 +1340,19 @@
     purple: 'violet', violet: 'violet', beige: 'beige', khaki: 'kaki', kaki: 'kaki',
     burgundy: 'bordeaux', bordeaux: 'bordeaux', silver: 'argente', gold: 'dore'
   };
+  // Les mots qui nuancent : "Wash Green" est un vert passe, pas un vert vif.
+  function melangerHex(hex, avec, part) {
+    var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+    var m = function (v, w) { var x = Math.round(v * (1 - part) + w * part).toString(16); return x.length < 2 ? '0' + x : x; };
+    return '#' + m(r, avec[0]) + m(g, avec[1]) + m(b, avec[2]);
+  }
+  function nuancerTeinte(hex, mots) {
+    var a = function (liste) { for (var i = 0; i < liste.length; i++) { if (mots.indexOf(liste[i]) !== -1) return true; } return false; };
+    if (a(['wash', 'washed', 'faded', 'vintage', 'stone', 'acid', 'dusty', 'muted', 'delave'])) hex = melangerHex(hex, [140, 140, 135], 0.45);
+    if (a(['dark', 'deep', 'fonce', 'night'])) hex = melangerHex(hex, [10, 10, 10], 0.35);
+    if (a(['light', 'pale', 'ice', 'soft', 'clair', 'pastel'])) hex = melangerHex(hex, [255, 255, 255], 0.45);
+    return hex;
+  }
   function teinteDevinee(v) {
     if (v == null) return null;
     var n = ' ' + String(v).toLowerCase()
@@ -1354,7 +1367,7 @@
       var code = TEINTES_SIMPLES[mots[j]];
       if (code) {
         for (var k = 0; k < COULEURS_UNEEK.length; k++) {
-          if (COULEURS_UNEEK[k].code === code) return COULEURS_UNEEK[k].hex;
+          if (COULEURS_UNEEK[k].code === code) return nuancerTeinte(COULEURS_UNEEK[k].hex, mots);
         }
       }
     }
@@ -2707,7 +2720,10 @@
     let html = '<div style="margin-top:14px;padding:12px;border:1px solid var(--gray-200);border-radius:10px;background:#fff">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap">'
       + '<div style="font-size:12px;font-weight:600">Photos de la demande</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap">'
+      + '<button type="button" onclick="photosAjusterFondTout(\'' + idJs + '\')" title="Remplace le blanc pur du fond par le blanc cassé du site. Le vêtement n\'est pas touché." style="' + bouton + ';width:auto">Ajuster le fond de toutes</button>'
       + '<button type="button" onclick="photosToutTelecharger(\'' + idJs + '\')" style="' + bouton + ';width:auto">Tout télécharger</button>'
+      + '</div>'
       + '</div>'
       + '<div style="font-size:11px;color:var(--gray-500);margin-bottom:10px;line-height:1.5">Télécharge une photo, retouche-la (fond blanc…), puis « Remplacer » : elle reprend la même place. Glisse pour changer l\'ordre. Rien n\'est publié avant « Approuver ».</div>'
       + (ENVOI_EN_COURS[id] ? '<div style="font-size:12px;color:var(--blue);margin-bottom:8px">' + esc(ENVOI_EN_COURS[id]) + '</div>' : '')
@@ -2724,6 +2740,7 @@
         + '</div>'
         + '<div style="display:flex;flex-direction:column;gap:4px;margin-top:6px">'
         + '<button type="button" onclick="photoTelecharger(\'' + idJs + '\',' + pos + ')" style="' + bouton + '">Télécharger</button>'
+        + '<button type="button" onclick="photoAjusterFond(\'' + idJs + '\',' + pos + ')" title="Blanc pur du fond → blanc cassé du site" style="' + bouton + '">Ajuster le fond</button>'
         + '<label style="' + bouton + '">Remplacer<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="photoRemplacer(\'' + idJs + '\',' + pos + ',this)"></label>'
         + (ordre.length > 1 ? '<button type="button" onclick="photoRetirer(\'' + idJs + '\',' + pos + ')" style="' + bouton + ';color:var(--red)">Retirer</button>' : '')
         + '</div></div>';
@@ -2859,6 +2876,141 @@
       PHOTOS_DEMANDE[id][idx] = url;
       showToast('✓ Photo remplacée — elle sera publiée à l\'approbation', 'green');
     }
+    redessinerPhotos(id);
+  }
+
+  // --- AJUSTER LE FOND (8 decembre 2026) ----------------------------------
+  // Certaines marques envoient des photos sur un blanc pur (255). Le site
+  // est pense pour un blanc casse : celui des photos TalCual, mesure a 247.
+  // On ne touche QUE le fond : on part des bords de la photo et on avance
+  // de pixel en pixel tant que c'est quasi blanc ET lisse. Un vetement blanc
+  // a du grain, des plis, une ombre a son contour : la progression s'y
+  // arrete, il reste intact. Les ombres douces du fond sont gardees (on
+  // multiplie, on ne repeint pas). La photo d'origine n'est jamais modifiee :
+  // le resultat est une NOUVELLE photo, envoyee comme un « Remplacer ».
+  var FOND_CIBLE = 247;
+  function fondAjusteCanvas(bitmap) {
+    var w = bitmap.width, h = bitmap.height;
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    // Une photo PNG a fond transparent : on la pose d'abord sur du blanc.
+    x.fillStyle = '#FFFFFF';
+    x.fillRect(0, 0, w, h);
+    x.drawImage(bitmap, 0, 0);
+    var img = x.getImageData(0, 0, w, h), d = img.data, n = w * h;
+    var fond = new Uint8Array(n);
+    var pile = new Int32Array(n);
+    var haut = 0;
+    var blanc = function (i) {
+      var r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+      var mi = Math.min(r, g, b), ma = Math.max(r, g, b);
+      return mi >= 240 && ma - mi <= 10;
+    };
+    var proche = function (a, b) {
+      return Math.abs(d[a * 4] - d[b * 4]) + Math.abs(d[a * 4 + 1] - d[b * 4 + 1])
+        + Math.abs(d[a * 4 + 2] - d[b * 4 + 2]) <= 6;
+    };
+    var semer = function (i) { if (!fond[i] && blanc(i)) { fond[i] = 1; pile[haut++] = i; } };
+    for (var px = 0; px < w; px++) { semer(px); semer((h - 1) * w + px); }
+    for (var py = 0; py < h; py++) { semer(py * w); semer(py * w + w - 1); }
+    var bord = haut;
+    while (haut > 0) {
+      var i = pile[--haut], cx = i % w, cy = (i - cx) / w;
+      var voisins = [cx > 0 ? i - 1 : -1, cx < w - 1 ? i + 1 : -1, cy > 0 ? i - w : -1, cy < h - 1 ? i + w : -1];
+      for (var k = 0; k < 4; k++) {
+        var j = voisins[k];
+        if (j >= 0 && !fond[j] && blanc(j) && proche(i, j)) { fond[j] = 1; pile[haut++] = j; }
+      }
+    }
+    var total = 0;
+    for (var t = 0; t < n; t++) total += fond[t];
+    // Moins d'un tiers du tour de la photo en blanc pur : ce n'est pas une
+    // photo sur fond blanc (deja colore, mise en situation). On n'y touche pas.
+    if (bord < (2 * (w + h)) / 3 || total < n * 0.08) return null;
+    var f = FOND_CIBLE / 255;
+    // Le fond, plus un liseré d'un pixel autour (l'anticrenelage du contour),
+    // a demi-dose, pour ne pas laisser de halo blanc autour du vetement.
+    for (var p = 0; p < n; p++) {
+      var dose = 0;
+      if (fond[p]) dose = 1;
+      else {
+        var qx = p % w;
+        if ((qx > 0 && fond[p - 1]) || (qx < w - 1 && fond[p + 1]) || (p >= w && fond[p - w]) || (p < n - w && fond[p + w])) {
+          var mn = Math.min(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]);
+          if (mn >= 200) dose = 0.5;
+        }
+      }
+      if (dose) {
+        var m = 1 - dose * (1 - f);
+        d[p * 4] = Math.round(d[p * 4] * m);
+        d[p * 4 + 1] = Math.round(d[p * 4 + 1] * m);
+        d[p * 4 + 2] = Math.round(d[p * 4 + 2] * m);
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return { canvas: c, part: total / n };
+  }
+
+  // Remplace la photo a la position pos par une copie au fond ajuste.
+  // Meme chemin que « Remplacer » : nouvelle photo envoyee, l'originale reste
+  // dans le stockage, et rien n'est publie avant « Approuver ».
+  async function photoAjusterFond(id, pos, enSerie) {
+    const photos = PHOTOS_DEMANDE[id] || [];
+    const ordre = ORDRE_PHOTOS[id] || photos.map(function (u, i) { return i; });
+    const idx = ordre[pos];
+    const src = photos[idx];
+    if (!src) return 'rien';
+    if (!enSerie) { ENVOI_EN_COURS[id] = 'Ajustement du fond…'; redessinerPhotos(id); }
+    let resultat = 'rien';
+    try {
+      const r = await fetch(src);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const bitmap = await createImageBitmap(await r.blob());
+      const fait = fondAjusteCanvas(bitmap);
+      if (!fait) {
+        resultat = 'deja';
+      } else {
+        const blob = await new Promise(function (ok) { fait.canvas.toBlob(ok, 'image/jpeg', 0.92); });
+        const url = await envoyerPhotoAdmin(id, new File([blob], 'fond-ajuste.jpg', { type: 'image/jpeg' }));
+        if (url) {
+          const base = PHOTOS_BASE_N[id] || 0;
+          if (idx < base) {
+            PHOTOS_REMPL[id] = PHOTOS_REMPL[id] || {};
+            PHOTOS_REMPL[id][idx] = url;
+          } else {
+            (PHOTOS_AJOUTS[id] = PHOTOS_AJOUTS[id] || [])[idx - base] = url;
+          }
+          PHOTOS_DEMANDE[id][idx] = url;
+          resultat = 'ok';
+        } else {
+          resultat = 'erreur';
+        }
+      }
+    } catch (e) {
+      showToast('Fond non ajusté : ' + e.message, 'red');
+      resultat = 'erreur';
+    }
+    if (!enSerie) {
+      delete ENVOI_EN_COURS[id];
+      if (resultat === 'ok') showToast('✓ Fond ajusté — publié seulement à l\'approbation', 'green');
+      else if (resultat === 'deja') showToast('Cette photo n\'a pas de fond blanc pur : rien changé', 'green');
+      redessinerPhotos(id);
+    }
+    return resultat;
+  }
+
+  async function photosAjusterFondTout(id) {
+    const ordre = ORDRE_PHOTOS[id] || (PHOTOS_DEMANDE[id] || []).map(function (u, i) { return i; });
+    let faites = 0, laissees = 0;
+    for (let pos = 0; pos < ordre.length; pos++) {
+      ENVOI_EN_COURS[id] = 'Ajustement du fond… photo ' + (pos + 1) + ' / ' + ordre.length;
+      redessinerPhotos(id);
+      const r = await photoAjusterFond(id, pos, true);
+      if (r === 'ok') faites++; else laissees++;
+    }
+    delete ENVOI_EN_COURS[id];
+    showToast('✓ Fond ajusté sur ' + faites + ' photo(s)' + (laissees ? ' — ' + laissees + ' laissée(s) telle(s) quelle(s)' : '') + '. Publié seulement à l\'approbation.', 'green');
     redessinerPhotos(id);
   }
 
