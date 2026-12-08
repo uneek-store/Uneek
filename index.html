@@ -1298,7 +1298,7 @@ function boutonCouleurHTML(c, couleurChoisie, productId) {
   if (getAvailableColors(trouverProduitParId(productId)).indexOf(c) === -1) {
     return '<button class="pd-size out-of-stock" style="width:auto;padding:0 16px" disabled aria-disabled="true" title="Épuisé">' + libelleCouleur(c) + '</button>';
   }
-  return '<button class="pd-size ' + (c === couleurChoisie ? 'selected' : '') + '" style="width:auto;padding:0 16px" onclick="selectColor(this,\'' + String(c).replace(/'/g, "\\'") + '\',\'' + productId + '\')">' + libelleCouleur(c) + '</button>';
+  return '<button class="pd-size ' + (c === couleurChoisie ? 'selected' : '') + '" data-couleur="' + echapper(String(c)) + '" style="width:auto;padding:0 16px" onclick="selectColor(this,\'' + String(c).replace(/'/g, "\\'") + '\',\'' + productId + '\')">' + libelleCouleur(c) + '</button>';
 }
 function trouverProduitParId(id) {
   return PRODUCTS.find(x => x.id === id) || {};
@@ -1776,6 +1776,27 @@ function applyProductImage(i) {
   }
   const c = document.getElementById('pd-counter');
   if (c) c.textContent = (i + 1) + ' / ' + thumbs.length;
+  couleurSuitLaPhoto(i);
+}
+
+// LA COULEUR SUIT LA PHOTO (8 decembre 2026). Avant, cliquer la miniature
+// rouge laissait la couleur sur "Wash Black" : le client voyait le pull
+// rouge et mettait le noir au panier sans le savoir. Maintenant, une photo
+// reliee a une couleur (image_colors) selectionne cette couleur, comme si
+// on avait clique son bouton. Une photo "toutes couleurs" ne change rien.
+// Vaut pour les miniatures, les fleches et le balayage au doigt.
+function couleurSuitLaPhoto(i) {
+  const p = (typeof trouverProduit === 'function') ? trouverProduit(pageData) : null;
+  if (!p || !Array.isArray(p.image_colors)) return;
+  const col = p.image_colors[i];
+  if (!col || codeCouleur(col) === codeCouleur(selectedColor)) return;
+  const btns = Array.from(document.querySelectorAll('#color-btns .pd-size'));
+  const btn = btns.find(b => codeCouleur(b.dataset.couleur) === codeCouleur(col));
+  if (!btn) return; // couleur epuisee ou absente : on laisse le choix actuel
+  selectColor(btn, btn.dataset.couleur, p.id);
+  // selectColor saute sur la 1re photo de la couleur : on revient sur
+  // celle que le client a choisie.
+  applyProductImage(i);
 }
 
 // Bascule la grande photo quand on clique une miniature.
