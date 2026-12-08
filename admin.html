@@ -802,7 +802,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-05-bouton-guide';
+  const APP_VERSION = '2026-12-08-couleurs-en-attente';
 
   async function checkAppVersion() {
     try {
@@ -2563,6 +2563,9 @@
   // c'est le serveur qui range les photos ET leurs couleurs ensemble.
   const PHOTOS_DEMANDE = {};
   const PHOTOS_DEMANDE_N = {};
+  // Couleur de chaque photo envoyee par le createur (8 decembre 2026), meme
+  // index que ses photos. Une photo ajoutee par l'admin n'en a pas.
+  const COULEURS_PHOTOS = {};
   // Commission tapee par l'admin : survit au rafraichissement automatique.
   const COMM_SAISIE = {};
   const ORDRE_PHOTOS = {};
@@ -2594,11 +2597,20 @@
       + '<svg width="' + (t - 6) + '" height="' + (t - 6) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></button>';
     };
     const premiere = photos[ordre[0]];
+    // Pastille de couleur sur chaque photo (8 decembre 2026) : l'admin voit
+    // quelle photo va avec quelle couleur. Survol = nom de la couleur.
+    const couleurs = COULEURS_PHOTOS[id] || [];
+    const pastillePhoto = function (idx, t) {
+      const col = couleurs[idx];
+      if (!col) return '';
+      return '<span title="' + esc(libelleCouleur(col)) + '" style="position:absolute;bottom:3px;left:3px;display:flex;pointer-events:auto">' + pastilleCouleur(col, t) + '</span>';
+    };
     let html = '<div style="display:flex;flex-direction:column;gap:4px;max-width:96px">'
       + '<div style="position:relative;width:fit-content">'
       + '<img class="pending-img" src="' + esc(premiere) + '"' + attrs(0)
       + ' onclick="openLightbox(this.src)" alt="Photo 1" title="Photo principale — glisse une autre photo ici pour la remplacer" style="cursor:grab" />'
       + poubelle(0, 20)
+      + pastillePhoto(ordre[0], 14)
       + '</div>'
       + '<div style="display:flex;gap:4px;flex-wrap:wrap">';
     for (let pos = 1; pos < ordre.length; pos++) {
@@ -2607,6 +2619,7 @@
         + '<img src="' + esc(photos[ordre[pos]]) + '"' + attrs(pos)
         + ' onclick="openLightbox(this.src)" alt="Photo ' + (pos + 1) + '" title="Photo ' + (pos + 1) + ' — glisse pour changer l\'ordre"'
         + ' style="width:28px;height:36px;object-fit:cover;border-radius:4px;cursor:grab;border:1px solid var(--gray-200)" />'
+        + pastillePhoto(ordre[pos], 9)
         + '<span style="position:absolute;top:-5px;left:-5px;background:var(--black,#0A0A0A);color:#fff;font-size:9px;line-height:14px;width:14px;height:14px;border-radius:50%;text-align:center;pointer-events:none">' + (pos + 1) + '</span>'
         + '</div>';
     }
@@ -2900,6 +2913,25 @@
         const creatorName = p.creator_accounts?.full_name || p.creator_name || 'Créateur';
         const category = c.category || p.category || '';
         const sizesStr = c.sizes_stock ? stockTailles(c.sizes_stock).join(', ') : (p.sizes || '');
+        // COULEURS D'UN NOUVEAU PRODUIT (8 decembre 2026) : la carte ne
+        // montrait que les tailles, l'admin ne voyait pas les couleurs
+        // envoyees (ex. hoodie en 4 couleurs importe de Shopify). Une ligne
+        // par couleur : pastille, nom, stock par taille. Lecture seule.
+        let couleursStr = '';
+        if (isNew && c.sizes_stock && stockParCouleur(c.sizes_stock)) {
+          const parCouleur = {};
+          const ordreC = [];
+          stockLignes(c.sizes_stock).forEach(l => {
+            if (!parCouleur[l.couleur]) { parCouleur[l.couleur] = []; ordreC.push(l.couleur); }
+            parCouleur[l.couleur].push(l.taille + ' : ' + l.qte);
+          });
+          couleursStr = '<div style="margin-top:6px;font-size:12px;line-height:1.8">'
+            + '<div style="color:var(--gray-500)">Couleurs (' + ordreC.length + ')</div>'
+            + ordreC.map(col => '<div style="display:flex;align-items:center;gap:6px">'
+              + pastilleCouleur(col, 12) + '<strong>' + esc(libelleCouleur(col)) + '</strong>'
+              + '<span style="color:var(--gray-500)">' + esc(parCouleur[col].join(' · ')) + '</span></div>').join('')
+            + '</div>';
+        }
         const commissionStr = c.commission_percent ? '<br><span style="color:var(--blue);font-weight:500">Commission: ' + esc(c.commission_percent) + '%</span>' : '';
 
         // Pour les modifications, construire un résumé des changements
@@ -2921,7 +2953,7 @@
         // jeton admin. changesStr et photoWarn sont fabriques ici et
         // contiennent deja du HTML voulu — ils passent donc tels quels, mais
         // leur contenu variable est deja echappe plus haut.
-        const detail = esc(brandName) + ' · par ' + esc(creatorName) + (category ? ' · ' + esc(category) : '') + (sizesStr ? '<br>Tailles: ' + esc(sizesStr) : '') + changesStr + commissionStr + photoWarn;
+        const detail = esc(brandName) + ' · par ' + esc(creatorName) + (category ? ' · ' + esc(category) : '') + (sizesStr ? '<br>Tailles: ' + esc(sizesStr) : '') + couleursStr + changesStr + commissionStr + photoWarn;
         const prodName = c.name || p.products?.name || p.proposed_name || 'Sans nom';
         const prodPrice = c.price || p.proposed_price || '?';
 
@@ -2956,6 +2988,7 @@
           // Les photos du createur, avec les retouches de l'admin par-dessus.
           const rempl = PHOTOS_REMPL[p.id] || {};
           PHOTOS_BASE_N[p.id] = photos.length;
+          COULEURS_PHOTOS[p.id] = Array.isArray(c.image_colors) ? c.image_colors.slice() : [];
           photos = photos.map(function (u, i) { return rempl[i] || u; })
             .concat((PHOTOS_AJOUTS[p.id] || []).filter(Boolean));
           PHOTOS_DEMANDE[p.id] = photos;
