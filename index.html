@@ -457,6 +457,16 @@ function clePanier() {
   return cart.map(i => i.id).filter(Boolean).sort().join(',');
 }
 
+// Un total d'articles pour l'AFFICHAGE (9 decembre 2026) : 34.99 + 45
+// donnait "79.99000000000001 €" (arrondi des nombres a virgule en
+// JavaScript). On arrondit au centime ; un compte rond reste sans decimales,
+// comme les prix des produits ("45 €"). Le montant PAYE n'est pas concerne :
+// il est calcule en centimes, ici et sur le serveur.
+function totalAffiche(montant) {
+  const cents = Math.round((parseFloat(montant) || 0) * 100);
+  return (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2)) + ' \u20ac';
+}
+
 function euros(cents) {
   return (cents / 100).toFixed(2).replace('.', ',') + ' \u20ac';
 }
@@ -797,7 +807,7 @@ function renderCart() {
     body.innerHTML = cart.map(item => {
       return `<div class="cart-item"><div class="cart-item-img"><img src="${item.image_url || PLACEHOLDER_IMG}" alt="${item.name}"></div><div class="cart-item-info"><div><div class="cart-item-brand">${item._brand_name || ''}</div><div class="cart-item-name">${item.name}</div><div class="cart-item-meta">Taille: ${item.selectedSize}${item.selectedColor ? ' &middot; ' + libelleCouleur(item.selectedColor) : ''}</div></div><div class="cart-item-bottom"><span class="cart-item-price">${item.price} &euro;</span><button class="cart-item-remove" onclick="removeFromCart('${item.cartId}')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg> Retirer</button></div></div></div>`;
     }).join('');
-    document.getElementById('cart-total-amount').textContent = total + ' €';
+    document.getElementById('cart-total-amount').textContent = totalAffiche(total);
     footer.style.display = 'block';
   }
 }
@@ -2282,7 +2292,7 @@ function checkoutPage() {
           <!-- Plus de frais de service depuis le 18/11/2026 : l'id reste, cache, pour les anciens scripts. -->
           <span id="co-service" style="display:none"></span>
                     <div style="font-size:12px;line-height:1.5;color:var(--gray-500);font-weight:300;margin-bottom:12px">4,90 € par marque qui expédie depuis ton pays, 9,40 € par marque d'un autre pays. Jamais plus de 14,70 € : au-delà, chaque marque en plus ne coûte que 2,50 €.</div>
-          <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600;padding-top:20px;border-top:1px solid var(--gray-300);margin-top:20px;margin-bottom:28px"><span>Total</span><span id="co-total">${total} &euro;</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:18px;font-weight:600;padding-top:20px;border-top:1px solid var(--gray-300);margin-top:20px;margin-bottom:28px"><span>Total</span><span id="co-total">${euros(Math.round(total * 100))}</span></div>
           <!-- Meme mention, au moment ou le client engage son argent. -->
           <div style="font-size:12px;line-height:1.6;color:var(--gray-500);font-weight:300;margin-bottom:16px">
             Retour possible sous 14 jours — frais de renvoi à ta charge.
