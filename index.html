@@ -1616,9 +1616,9 @@ window.addEventListener('popstate', function () {
 // ==========================================
 
 function homePage() {
-  // 12 pieces tirees au hasard, toutes marques (9 decembre 2026 ; avant :
-  // les 4 dernieres ajoutees).
-  const featuredProducts = produitsMelanges('accueil').slice(0, 12);
+  // 10 pieces tirees au hasard, toutes marques (9 decembre 2026 ; avant :
+  // les 4 dernieres ajoutees). 10 et pas 12 : 12 laissait une ligne a moitie vide.
+  const featuredProducts = produitsMelanges('accueil').slice(0, 10);
   // « Nouveautes » (9 decembre 2026) : 2 pieces au hasard PAR MARQUE
   // (Gentes, TalCual...), melangees. Tirage une fois par visite, comme le Shop.
   const newProducts = (function () {
