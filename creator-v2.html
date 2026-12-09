@@ -837,6 +837,7 @@
           <option value="LU">Luxembourg</option><option value="DE">Allemagne</option><option value="ES">Espagne</option>
           <option value="IT">Italie</option><option value="PT">Portugal</option>
         </select>
+        <input id="po-pays-recherche" list="liste-tous-pays" autocomplete="off" placeholder="Autre pays ? Tape-le ici (ex. Chine, États-Unis)" oninput="paysTape(this, 'po-pays')" style="width:100%;padding:9px 12px;border:1px solid var(--gray-200);border-radius:8px;font-size:13px;background:var(--white);margin-top:-6px;margin-bottom:14px;box-sizing:border-box" />
         <button class="btn-save" id="po-btn" onclick="enregistrerPaysObligatoire()" style="width:100%">Enregistrer</button>
         <div id="po-msg" style="font-size:13px;margin-top:10px;display:none"></div>
       </div>
@@ -938,6 +939,9 @@
             <option value="IT">Italie</option><option value="PT">Portugal</option>
           </select>
           <button class="btn-save" onclick="enregistrerPaysExpedition()" id="mp-pays-btn" style="margin-top:0">Enregistrer</button>
+        </div>
+        <div style="max-width:420px">
+          <input id="mp-pays-recherche" list="liste-tous-pays" autocomplete="off" placeholder="Autre pays ? Tape-le ici (ex. Chine, États-Unis)" oninput="paysTape(this, 'mp-pays')" style="width:100%;padding:9px 12px;border:1px solid var(--gray-200);border-radius:8px;font-size:13px;background:var(--white);margin-top:8px;box-sizing:border-box" />
           <div id="mp-pays-msg" style="font-size:13px;display:none"></div>
         </div>
         <div style="font-size:12px;color:var(--gray-400);margin-top:12px;line-height:1.6">
@@ -1304,7 +1308,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-ajuster-fond';
+  const APP_VERSION = '2026-12-09-tous-les-pays';
 
   async function checkAppVersion() {
     try {
@@ -2941,8 +2945,65 @@
     }
   }
 
+  // TOUS LES PAYS DU MONDE (9 decembre 2026) : une marque peut expedier
+  // depuis son usine en Chine, un atelier aux USA... Le menu garde les pays
+  // courants en haut, puis « Tous les pays » ; et un champ permet de TAPER
+  // le pays au lieu de chercher dans la liste. Meme liste que
+  // PAYS_EXPEDITION dans api/lib/livraison.js. Noms donnes par le navigateur.
+  var CODES_TOUS_PAYS = "AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WS XK YE YT ZA ZM ZW".split(" ");
+  var COURANTS_PAYS = ['BE', 'FR', 'NL', 'LU', 'DE', 'ES', 'IT', 'PT'];
+  var NOMS_TOUS_PAYS = null;
+  function nomsTousPays() {
+    if (NOMS_TOUS_PAYS) return NOMS_TOUS_PAYS;
+    var dn = null;
+    try { dn = new Intl.DisplayNames(['fr'], { type: 'region' }); } catch (e) { dn = null; }
+    NOMS_TOUS_PAYS = CODES_TOUS_PAYS.map(function (c) {
+      var n = c; try { n = (dn && dn.of(c)) || c; } catch (e) { n = c; }
+      return { code: c, nom: n };
+    }).sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); });
+    return NOMS_TOUS_PAYS;
+  }
+  function preparerListesPays() {
+    var tous = nomsTousPays();
+    ['mp-pays', 'po-pays'].forEach(function (id) {
+      var sel = document.getElementById(id);
+      if (!sel || sel.dataset.tousPays) return;
+      sel.dataset.tousPays = '1';
+      var groupe = document.createElement('optgroup');
+      groupe.label = 'Tous les pays';
+      tous.forEach(function (p) {
+        if (COURANTS_PAYS.indexOf(p.code) !== -1) return;
+        var o = document.createElement('option');
+        o.value = p.code; o.textContent = p.nom;
+        groupe.appendChild(o);
+      });
+      sel.appendChild(groupe);
+    });
+    if (!document.getElementById('liste-tous-pays')) {
+      var dl = document.createElement('datalist');
+      dl.id = 'liste-tous-pays';
+      dl.innerHTML = tous.map(function (p) { return '<option value="' + p.nom.replace(/"/g, '&quot;') + '"></option>'; }).join('');
+      document.body.appendChild(dl);
+    }
+  }
+  // Le pays tape (ou choisi dans les propositions) selectionne la liste.
+  function paysTape(champ, idSelect) {
+    preparerListesPays();
+    var v = String(champ.value || '').trim().toLowerCase();
+    if (!v) return;
+    var sans = function (t) { return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    var trouve = nomsTousPays().find(function (p) { return sans(p.nom) === sans(v) || p.code.toLowerCase() === v; });
+    if (trouve) {
+      var sel = document.getElementById(idSelect);
+      if (sel) sel.value = trouve.code;
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preparerListesPays);
+  else preparerListesPays();
+
   // Parametres : affiche le pays enregistre dans le menu deroulant.
   async function chargerPaysExpedition() {
+    preparerListesPays();
     const sel = document.getElementById('mp-pays');
     if (!sel || !currentBrand) return;
     if (maPage) { sel.value = maPage.ship_country || 'BE'; return; }

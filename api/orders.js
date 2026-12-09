@@ -8,7 +8,7 @@ import { stockParCouleur, lireStock, ecrireStock, stockTotal } from "./lib/stock
 import { controlerAcces, lireJetonClient } from "./lib/session.js";
 import { limiter } from "./lib/limite.js";
 import { nomTransporteur, lienSuivi } from "./lib/suivi.js";
-import { calculerFrais, paysValide, PAYS_LIVRES, PAYS_MARQUE_PAR_DEFAUT } from "./lib/livraison.js";
+import { calculerFrais, paysValide, paysExpeditionValide, PAYS_LIVRES, PAYS_MARQUE_PAR_DEFAUT } from "./lib/livraison.js";
 // Parts des createurs, notification des createurs, remboursement d'une
 // commande refusee : partages avec le webhook Stripe (12 octobre 2026).
 import { inscrireVirements, notifierCreateurs, rembourserPaiement } from "./lib/paiement.js";
@@ -672,7 +672,7 @@ export default async function handler(req, res) {
           // la confirmation. Pays non renseigne = Belgique, comme le calcul
           // des frais (api/lib/livraison.js).
           return marque
-            ? { ...i, brand_name: marque.name, brand_country: paysValide(marque.ship_country) || PAYS_MARQUE_PAR_DEFAUT }
+            ? { ...i, brand_name: marque.name, brand_country: paysExpeditionValide(marque.ship_country) || PAYS_MARQUE_PAR_DEFAUT }
             : i;
         });
 

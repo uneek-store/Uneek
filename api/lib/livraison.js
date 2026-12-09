@@ -55,6 +55,26 @@ export function paysValide(code) {
   return Object.prototype.hasOwnProperty.call(PAYS_LIVRES, c) ? c : null;
 }
 
+// PAYS D'EXPEDITION (9 decembre 2026, demande d'Axel) : une marque peut
+// envoyer depuis n'importe ou dans le monde (usine en Chine, atelier aux
+// USA...). Les pays LIVRES aux clients, eux, restent la liste ci-dessus.
+// Une marque hors de cette liste n'est jamais « du pays du client » : elle
+// compte toujours le tarif « autre pays » (9,40 EUR), comme la regle le veut.
+export const PAYS_EXPEDITION = "AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ CA CD CF CG CH CI CK CL CM CN CO CR CU CV CW CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VG VI VN VU WS XK YE YT ZA ZM ZW".split(" ");
+
+export function paysExpeditionValide(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (Object.prototype.hasOwnProperty.call(PAYS_LIVRES, c)) return c;
+  return PAYS_EXPEDITION.includes(c) ? c : null;
+}
+
+// Nom francais d'un pays, pour les messages (« pays d'expedition : Chine »).
+export function nomPays(code) {
+  const c = String(code || "").trim().toUpperCase();
+  if (PAYS_LIVRES[c]) return PAYS_LIVRES[c];
+  try { return new Intl.DisplayNames(["fr"], { type: "region" }).of(c) || c; } catch { return c; }
+}
+
 // paysClient : code ISO du pays de livraison.
 // marques    : [{ brand_id, pays }] — une entree par marque du panier
 //              (les doublons sont regroupes ici).
@@ -65,7 +85,7 @@ export function calculerFrais(paysClient, marques) {
   for (const m of marques || []) {
     if (!m || !m.brand_id) continue;
     const id = String(m.brand_id);
-    if (!parMarque.has(id)) parMarque.set(id, paysValide(m.pays) || PAYS_MARQUE_PAR_DEFAUT);
+    if (!parMarque.has(id)) parMarque.set(id, paysExpeditionValide(m.pays) || PAYS_MARQUE_PAR_DEFAUT);
   }
   const nbMarques = parMarque.size;
 

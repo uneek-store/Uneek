@@ -28,7 +28,7 @@
 import { supabaseAdmin } from "../lib/supabase.js";
 import { controlerAcces } from "../lib/session.js";
 import { limiter } from "../lib/limite.js";
-import { paysValide, PAYS_LIVRES } from "../lib/livraison.js";
+import { paysValide, PAYS_LIVRES, paysExpeditionValide, nomPays } from "../lib/livraison.js";
 import { alerteAdmin, esc } from "../lib/email.js";
 
 // VIDEO DE BANNIERE (23 novembre 2026) — facultative, en plus de la photo.
@@ -220,12 +220,13 @@ export default async function handler(req, res) {
         }
       }
 
-      // Pays d'expedition : choisi par le createur, dans la liste des pays
-      // livres. Il fixe le forfait colis verse avec chaque commande.
+      // Pays d'expedition : choisi par le createur. Depuis le 9 decembre 2026,
+      // n'importe quel pays du monde (paysExpeditionValide) ; avant, seulement
+      // les pays livres. Il fixe le forfait colis verse avec chaque commande.
       let paysChange = false;
       if (Object.prototype.hasOwnProperty.call(corps, "ship_country")) {
-        const code = paysValide(corps.ship_country);
-        if (!code) return res.status(400).json({ error: "Pays d'expédition non desservi" });
+        const code = paysExpeditionValide(corps.ship_country);
+        if (!code) return res.status(400).json({ error: "Pays d'expédition inconnu" });
         if (code !== (avant.ship_country || null)) {
           maj.ship_country = code;
           paysChange = true;
@@ -290,7 +291,7 @@ export default async function handler(req, res) {
         const quoi = [];
         if (banniereChangee) quoi.push(maj.image_url ? "nouvelle bannière" : "bannière retirée");
         if (cadrageChange) quoi.push("cadrage de la bannière ajusté");
-        if (paysChange) quoi.push("pays d'expédition : " + (PAYS_LIVRES[maj.ship_country] || maj.ship_country));
+        if (paysChange) quoi.push("pays d'expédition : " + nomPays(maj.ship_country));
         if (videoChangee) quoi.push(maj.banner_video_url ? "nouvelle vidéo de bannière" : "vidéo de bannière retirée");
 
         const lignes = [

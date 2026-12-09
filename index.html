@@ -429,6 +429,9 @@ let stripeExpressElement = null;
 // demande le montant a /api/livraison, qui utilise la meme regle que la
 // commande (api/lib/livraison.js). Le serveur recalcule tout a la commande.
 // ==========================================
+function nomPaysNavigateur(code) {
+  try { return new Intl.DisplayNames(['fr'], { type: 'region' }).of(code) || ''; } catch (e) { return ''; }
+}
 const NOMS_PAYS = { BE: 'Belgique', FR: 'France', NL: 'Pays-Bas', LU: 'Luxembourg', DE: 'Allemagne', ES: 'Espagne', IT: 'Italie', PT: 'Portugal' };
 let FRAIS_LIVRAISON = null;   // { pays, cle, livraison, service, total_frais } en centimes
 let DEVIS_EN_COURS = 0;
@@ -444,7 +447,9 @@ function blocVendeurs(vendeurs) {
   if (!marques.length) return '';
   const lignes = marques.map(m => {
     const v = (vendeurs || []).find(x => String(x.brand_id) === String(m.id));
-    const pays = v && NOMS_PAYS[v.pays] ? NOMS_PAYS[v.pays] : '';
+    // Une marque peut expedier depuis un pays non livre (Chine, USA... depuis
+    // le 9 decembre 2026) : son nom vient alors du navigateur.
+    const pays = v && v.pays ? (NOMS_PAYS[v.pays] || nomPaysNavigateur(v.pays)) : '';
     return '<div><span style="font-weight:500;color:var(--black)">' + echapper(m.nom) + '</span>'
       + (pays ? ' &middot; <span>' + pays + '</span>' : '') + '</div>';
   }).join('');
