@@ -2287,7 +2287,7 @@ function checkoutPage() {
           <!-- Qui vend (26 octobre 2026) : UNEEK est un intermediaire. Le pays de
                chaque marque arrive avec le devis des frais (majFraisLivraison). -->
           <div id="co-vendeurs" style="font-size:12px;line-height:1.6;color:var(--gray-600);font-weight:300;margin-bottom:18px">${blocVendeurs(null)}</div>
-          <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:12px;color:var(--gray-600);font-weight:300"><span>Sous-total</span><span>${total} &euro;</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:12px;color:var(--gray-600);font-weight:300"><span>Sous-total</span><span>${euros(Math.round(total * 100))}</span></div>
           <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:12px;color:var(--gray-600);font-weight:300"><span>Livraison</span><span id="co-livraison">&hellip;</span></div>
           <!-- Plus de frais de service depuis le 18/11/2026 : l'id reste, cache, pour les anciens scripts. -->
           <span id="co-service" style="display:none"></span>
