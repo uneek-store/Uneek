@@ -25,7 +25,16 @@ import Stripe from "stripe";
 import { supabaseAdmin } from "../lib/supabase.js";
 import { lireJeton, jetonDeLaRequete } from "../lib/session.js";
 import { limiter } from "../lib/limite.js";
-import { paysValide, PAYS_MARQUE_PAR_DEFAUT } from "../lib/livraison.js";
+// PAYS DU COMPTE BANCAIRE (9 decembre 2026, decision d'Axel) : le pays du
+// compte Stripe est celui du COMPTE BANCAIRE du createur, choisi par lui.
+// Il n'a rien a voir avec le pays d'EXPEDITION (une marque payee sur un
+// compte francais peut expedier depuis son usine en Chine). Avant, on
+// deduisait l'un de l'autre : c'est fini.
+// Pays ou un compte Stripe Express peut etre ouvert depuis une plateforme
+// belge et recevoir des virements en euros (Europe).
+const PAYS_BANQUE = ["AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR",
+  "GB", "GR", "HR", "HU", "IE", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT",
+  "RO", "SE", "SI", "SK"];
 
 const SITE = process.env.SITE_URL || "https://www.uneek.store";
 
@@ -84,7 +93,9 @@ export default async function handler(req, res) {
         return res.status(200).json({ relie: false });
       }
       const distant = await stripe.accounts.retrieve(compte.stripe_account_id);
-      return res.status(200).json(etatDuCompte(distant));
+      // Le pays du compte : le panneau le montre, et le laisse corriger tant
+      // que le dossier Stripe n'est pas rempli.
+      return res.status(200).json({ ...etatDuCompte(distant), pays_banque: distant.country || null });
     }
 
     // --- POST : creer le compte si besoin, puis renvoyer le lien ------------
@@ -114,27 +125,28 @@ export default async function handler(req, res) {
 
     let accountId = compte.stripe_account_id;
 
-    // PAYS DU COMPTE STRIPE (11 novembre 2026) : Stripe fige le pays a la
-    // creation du compte. Sans pays, il prenait celui d'UNEEK (Belgique) et
-    // un createur des Pays-Bas ne pouvait pas le changer. On prend le pays
-    // d'expedition de sa marque.
-    let pays = PAYS_MARQUE_PAR_DEFAUT;
-    if (compte.brand_id) {
-      const { data: marque } = await supabaseAdmin
-        .from("brands").select("ship_country").eq("id", compte.brand_id).maybeSingle();
-      pays = paysValide(marque && marque.ship_country) || PAYS_MARQUE_PAR_DEFAUT;
+    // PAYS DU COMPTE STRIPE : choisi par le createur (pays_banque), jamais
+    // deduit du pays d'expedition (voir en-tete). Stripe fige ce pays a la
+    // creation du compte.
+    const demande = String((req.body && req.body.pays_banque) || "").trim().toUpperCase();
+    if (demande && !PAYS_BANQUE.includes(demande)) {
+      return res.status(400).json({ error: "Ce pays n'est pas encore possible pour un compte de paiement. Contacte UNEEK." });
+    }
+    const paysBanque = demande || null;
+    if (!accountId && !paysBanque) {
+      return res.status(400).json({ error: "Choisis d'abord le pays de ton compte bancaire." });
     }
 
-    // Compte deja cree dans le mauvais pays et pas encore rempli : on le
-    // remplace par un compte neuf dans le bon pays. Un compte deja rempli
-    // n'est jamais touche.
-    if (accountId) {
+    // Compte deja cree dans un autre pays que celui choisi, et dossier encore
+    // vide : on le remplace par un compte neuf dans le bon pays. Un compte
+    // deja rempli n'est JAMAIS touche (Stripe ne permet pas de changer son pays).
+    if (accountId && paysBanque) {
       try {
         const existant = await stripe.accounts.retrieve(accountId);
         if (existant && !existant.details_submitted && existant.country
-            && String(existant.country).toUpperCase() !== pays) {
+            && String(existant.country).toUpperCase() !== paysBanque) {
           console.warn("[stripe-connect] compte", accountId, "en", existant.country,
-            "au lieu de", pays, "— remplace (dossier vide)");
+            "au lieu de", paysBanque, "— remplace (dossier vide)");
           accountId = null;
         }
       } catch (e) {
@@ -147,7 +159,7 @@ export default async function handler(req, res) {
       // bancaire, et gere la verification reglementaire a notre place.
       const nouveau = await stripe.accounts.create({
         type: "express",
-        country: pays,
+        country: paysBanque,
         email: compte.email || undefined,
         business_type: "individual",
         capabilities: {

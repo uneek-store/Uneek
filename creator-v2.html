@@ -923,6 +923,13 @@
         <div id="stripe-etat" style="font-size:13px;color:var(--gray-500);margin-bottom:14px">
           Vérification…
         </div>
+        <!-- Pays du COMPTE BANCAIRE (9 decembre 2026) : choisi ici, separe du
+             pays d'expedition. Visible tant que le dossier Stripe n'est pas rempli. -->
+        <div id="stripe-pays-bloc" style="display:none;margin-bottom:14px">
+          <label for="stripe-pays" style="display:block;font-size:11px;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">Pays de ton compte bancaire</label>
+          <select id="stripe-pays" style="padding:9px 12px;border:1px solid var(--gray-200);border-radius:8px;font-size:13px;background:var(--white);min-width:220px"><option value="">Choisis le pays</option><option value="BE">Belgique</option><option value="FR">France</option><option value="NL">Pays-Bas</option><option value="LU">Luxembourg</option><option value="DE">Allemagne</option><option value="ES">Espagne</option><option value="IT">Italie</option><option value="PT">Portugal</option><option value="AT">Autriche</option><option value="BG">Bulgarie</option><option value="HR">Croatie</option><option value="CY">Chypre</option><option value="CZ">Tchéquie</option><option value="DK">Danemark</option><option value="EE">Estonie</option><option value="FI">Finlande</option><option value="GR">Grèce</option><option value="HU">Hongrie</option><option value="IE">Irlande</option><option value="LV">Lettonie</option><option value="LI">Liechtenstein</option><option value="LT">Lituanie</option><option value="MT">Malte</option><option value="NO">Norvège</option><option value="PL">Pologne</option><option value="RO">Roumanie</option><option value="GB">Royaume-Uni</option><option value="SK">Slovaquie</option><option value="SI">Slovénie</option><option value="SE">Suède</option><option value="CH">Suisse</option></select>
+          <div style="font-size:12px;color:var(--gray-400);margin-top:6px;line-height:1.5">Le pays de la banque où tu veux recevoir tes ventes. Il peut être différent du pays d'où tu envoies tes colis. Attention : une fois ton inscription Stripe terminée, il ne peut plus être changé.</div>
+        </div>
         <button class="btn-save" id="stripe-btn" onclick="relierStripe()" style="display:none"></button>
         <button class="btn-save" id="stripe-tableau" onclick="ouvrirTableauStripe()" style="display:none;margin-left:8px;background:#fff;color:var(--black,#0A0A0A);border:1px solid var(--gray-200,#e5e5e5)">Voir mes paiements sur Stripe</button>
         <div id="stripe-msg" style="font-size:12px;margin-top:10px;display:none"></div>
@@ -1308,7 +1315,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-09-tous-les-pays';
+  const APP_VERSION = '2026-12-09-pays-banque-stripe';
 
   async function checkAppVersion() {
     try {
@@ -2009,6 +2016,14 @@
       const tableau = document.getElementById('stripe-tableau');
       if (tableau) tableau.style.display = (d.relie && d.dossier_complet) ? '' : 'none';
 
+      // Choix du pays du compte bancaire : tant que le dossier n'est pas rempli.
+      const blocPays = document.getElementById('stripe-pays-bloc');
+      if (blocPays) {
+        blocPays.style.display = (!d.relie || !d.dossier_complet) ? '' : 'none';
+        const selPays = document.getElementById('stripe-pays');
+        if (selPays && d.pays_banque && !selPays.dataset.touche) selPays.value = d.pays_banque;
+        if (selPays) selPays.onchange = function () { selPays.dataset.touche = '1'; };
+      }
       if (!d.relie) {
         etatEl.innerHTML = '<strong style="color:var(--red)">Compte bancaire non relié.</strong>'
           + '<br>Tant que ce n\'est pas fait, tes ventes ne peuvent pas t\'être versées.';
@@ -2038,12 +2053,20 @@
     const btn = document.getElementById('stripe-btn');
     const msg = document.getElementById('stripe-msg');
     const texte = btn.textContent;
+    const blocPays = document.getElementById('stripe-pays-bloc');
+    const selPays = document.getElementById('stripe-pays');
+    const choixPays = (blocPays && blocPays.style.display !== 'none' && selPays) ? selPays.value : '';
+    if (blocPays && blocPays.style.display !== 'none' && !choixPays) {
+      showMsg(msg, 'Choisis d\'abord le pays de ton compte bancaire.', 'var(--red)');
+      return;
+    }
     btn.disabled = true; btn.textContent = 'Ouverture de Stripe…';
     msg.style.display = 'none';
     try {
       const res = await fetch(API_BASE + '/creator/stripe-connect', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken }
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify(choixPays ? { pays_banque: choixPays } : {})
       });
       const d = await res.json();
       if (!res.ok || !d.url) throw new Error(d.error || 'Stripe injoignable');
