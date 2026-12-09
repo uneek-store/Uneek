@@ -894,11 +894,20 @@ function addToCart(product, size, couleur) {
     return;
   }
   const b = getBrand(product);
+  // La photo du panier est celle de la COULEUR choisie (9 decembre 2026) :
+  // un debardeur noir s'affichait avec la photo du gris. Pas de photo pour
+  // cette couleur : la photo principale, comme avant.
+  let photoPanier = product.image_url;
+  if (couleur && Array.isArray(product.image_colors)) {
+    const photos = toutesLesPhotos(product);
+    const i = premierIndexDeCouleur(product, couleur);
+    if (photos[i] && product.image_colors[i] && codeCouleur(product.image_colors[i]) === codeCouleur(couleur)) photoPanier = photos[i];
+  }
   cart.push({
     id: product.id,
     name: product.name,
     price: product.price,
-    image_url: product.image_url,
+    image_url: photoPanier,
     _brand_name: b?.name || '',
     brand_id: product.brand_id,
     selectedSize: size,
@@ -1712,7 +1721,7 @@ function pageIntrouvableHTML() {
 // revenir d'une fiche produit retrouve le Shop dans le meme ordre ; un
 // rechargement de la page donne un nouvel ordre. La page d'une marque, elle,
 // garde l'ordre normal (voir ordrePageMarque).
-const RANGS_ALEATOIRES = { shop: {}, accueil: {}, nouveautes: {}, 'nouveautes-ordre': {} };
+const RANGS_ALEATOIRES = { shop: {}, accueil: {}, nouveautes: {}, 'nouveautes-ordre': {}, 'meme-createur': {} };
 function rangAleatoire(liste, id) {
   const r = RANGS_ALEATOIRES[liste];
   if (!(id in r)) r[id] = Math.random();
@@ -1969,7 +1978,9 @@ function productPage() {
   if (!p) return '<div style="padding:120px 24px;text-align:center"><h2>Produit introuvable</h2></div>';
   const b = getBrand(p);
   const isFav = favorites.includes(p.id);
-  const related = PRODUCTS.filter(x => x.brand_id === p.brand_id && x.id !== p.id);
+  // « Du meme createur » : 5 pieces au hasard de la marque (9 decembre 2026 ;
+  // avant : tout le catalogue de la marque).
+  const related = produitsMelanges('meme-createur').filter(x => x.brand_id === p.brand_id && x.id !== p.id).slice(0, 5);
   const colors = getAvailableColors(p);
   selectedColor = colors.length ? colors[0] : null;
   const colorsAffichees = getColorsAffichees(p);
@@ -2093,7 +2104,10 @@ function selectColor(btn, couleur, productId) {
 
 function selectSize(btn, size) {
   selectedSize = size;
-  document.querySelectorAll('.pd-size').forEach(b => b.classList.remove('selected'));
+  // Seulement les boutons de TAILLE (9 decembre 2026) : les boutons de
+  // couleur ont la meme classe, et choisir une taille effacait la couleur
+  // choisie a l'ecran (le panier, lui, gardait la bonne couleur).
+  document.querySelectorAll('#size-btns .pd-size').forEach(b => b.classList.remove('selected'));
   btn.classList.add('selected');
   const addBtn = document.getElementById('add-btn');
   addBtn.textContent = 'Ajouter au panier'; addBtn.style.opacity = '1'; addBtn.disabled = false;
