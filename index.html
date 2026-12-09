@@ -1616,8 +1616,21 @@ window.addEventListener('popstate', function () {
 // ==========================================
 
 function homePage() {
-  const featuredProducts = PRODUCTS.slice(0, 4);
-  const newProducts = PRODUCTS.slice(-4).reverse();
+  // 12 pieces tirees au hasard, toutes marques (9 decembre 2026 ; avant :
+  // les 4 dernieres ajoutees).
+  const featuredProducts = produitsMelanges('accueil').slice(0, 12);
+  // « Nouveautes » (9 decembre 2026) : 2 pieces au hasard PAR MARQUE
+  // (Gentes, TalCual...), melangees. Tirage une fois par visite, comme le Shop.
+  const newProducts = (function () {
+    const parMarque = {};
+    produitsMelanges('nouveautes').forEach(p => {
+      const k = p.brand_id || '-';
+      (parMarque[k] = parMarque[k] || []);
+      if (parMarque[k].length < 2) parMarque[k].push(p);
+    });
+    const choix = [].concat.apply([], Object.keys(parMarque).map(k => parMarque[k]));
+    return choix.sort((a, b) => rangAleatoire('nouveautes-ordre', a.id) - rangAleatoire('nouveautes-ordre', b.id));
+  })();
   return `<div>
     <section class="hero">
       <div class="hero-overlay"></div>
@@ -1693,6 +1706,43 @@ function pageIntrouvableHTML() {
   </div>`;
 }
 
+// ORDRE ALEATOIRE (9 decembre 2026, demande d'Axel) : le Shop et la
+// « Selection du moment » melangent toutes les marques, pour que chacune ait
+// sa chance d'etre vue en premier. Le tirage est fait UNE fois par visite :
+// revenir d'une fiche produit retrouve le Shop dans le meme ordre ; un
+// rechargement de la page donne un nouvel ordre. La page d'une marque, elle,
+// garde l'ordre normal (voir ordrePageMarque).
+const RANGS_ALEATOIRES = { shop: {}, accueil: {}, nouveautes: {}, 'nouveautes-ordre': {} };
+function rangAleatoire(liste, id) {
+  const r = RANGS_ALEATOIRES[liste];
+  if (!(id in r)) r[id] = Math.random();
+  return r[id];
+}
+function produitsMelanges(liste) {
+  return PRODUCTS.slice().sort((a, b) => rangAleatoire(liste, a.id) - rangAleatoire(liste, b.id));
+}
+
+// ORDRE SUR LA PAGE D'UNE MARQUE (9 decembre 2026) : par defaut le plus
+// recent en premier. Axel peut echanger deux pieces de place : on liste ici
+// les paires (adresse du produit). Un produit absent ou retire est ignore,
+// rien ne casse.
+const ECHANGES_PAGE_MARQUE = {
+  gentes: [
+    ['creatively-unstable', 'stary'],
+    ['pink-starlight', 'artist-sleeveless'],
+    ['gentes-world', 'starlight-sleeveless'],
+  ],
+};
+function ordrePageMarque(b, liste) {
+  const out = liste.slice();
+  (ECHANGES_PAGE_MARQUE[b && b.slug] || []).forEach(function (paire) {
+    const i = out.findIndex(p => p.slug === paire[0]);
+    const j = out.findIndex(p => p.slug === paire[1]);
+    if (i >= 0 && j >= 0) { const t = out[i]; out[i] = out[j]; out[j] = t; }
+  });
+  return out;
+}
+
 function shopPage() {
   return `<div style="padding-top:96px">
     <section class="section">
@@ -1709,7 +1759,7 @@ function shopPage() {
           <input type="text" placeholder="Rechercher..." oninput="searchShop(this.value)">
         </div>
       </div>
-      <div class="product-grid" id="shop-grid">${PRODUCTS.map(p => productCardHTML(p)).join('')}</div>
+      <div class="product-grid" id="shop-grid">${produitsMelanges('shop').map(p => productCardHTML(p)).join('')}</div>
       ${catalogueEnPanneHTML()}
     </section>
     ${footerHTML()}
@@ -1758,7 +1808,7 @@ function searchShop(val) { searchQuery = val; renderShopGrid(); }
 function renderShopGrid() {
   const grid = document.getElementById('shop-grid');
   if (!grid) return;
-  const filtered = PRODUCTS.filter(p => {
+  const filtered = produitsMelanges('shop').filter(p => {
     const catOk = activeCategory === 'Tous' || p.category === activeCategory;
     const b = getBrand(p);
     const brandOk = !activeBrand || b?.slug === activeBrand;
@@ -2083,7 +2133,7 @@ function brandsPage() {
 function brandPage() {
   const b = getBrandBySlug(pageData);
   if (!b) return brandsPage();
-  const bp = PRODUCTS.filter(x => x.brand_id === b.id);
+  const bp = ordrePageMarque(b, PRODUCTS.filter(x => x.brand_id === b.id));
   return `<div>
     <div style="height:70vh;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:var(--black)">
       <img src="${b.image_url || ''}" alt="${echapper(b.name)}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center ${cadrageBanniere(b)}%;opacity:1">
