@@ -560,6 +560,17 @@
         </div>
       </div>
 
+      <!-- Ce que tu peux retirer (17 decembre 2026) : solde Stripe moins tout ce qui revient aux createurs. -->
+      <div class="card" id="fin-retrait" style="display:none;padding:18px 20px;margin-bottom:16px">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap">
+          <div>
+            <div class="fin-case-titre">Ce que tu peux retirer <span style="font-weight:400;color:var(--gray-400)">— aujourd'hui, sur Stripe</span></div>
+            <div style="font-size:12.5px;color:var(--gray-600);margin-top:4px;max-width:620px;line-height:1.6" id="fin-retrait-detail"></div>
+          </div>
+          <div class="fin-case-val" id="fin-retrait-val" style="color:#059669">&euro;0</div>
+        </div>
+      </div>
+
       <!-- Cagnotte livraison (12 octobre 2026) : le coussin des paniers multi-marques, depuis le debut. -->
       <div class="card" id="fin-cagnotte" style="display:none;padding:18px 20px;margin-bottom:16px">
         <div style="display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap">
@@ -804,7 +815,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-17-prix-non-publies';
+  const APP_VERSION = '2026-12-17-retirable';
 
   async function checkAppVersion() {
     try {
@@ -2184,6 +2195,34 @@
     });
   }
 
+  // Ce que tu peux retirer : meme chiffre quel que soit le mois affiche.
+  function afficherRetrait() {
+    const r = finData && finData.retrait;
+    const bloc = document.getElementById('fin-retrait');
+    if (!bloc) return;
+    bloc.style.display = '';
+    const val = document.getElementById('fin-retrait-val');
+    const det = document.getElementById('fin-retrait-detail');
+    if (!r) {
+      val.textContent = '—';
+      det.textContent = 'Solde Stripe indisponible pour le moment. Ne retire rien tant que ce chiffre n\'est pas affiché.';
+      return;
+    }
+    val.textContent = euros(r.retirable_cents);
+    const lignes = [];
+    lignes.push('Solde Stripe : ' + euros(r.stripe_disponible_cents) + ' disponible'
+      + (r.stripe_en_attente_cents ? ' + ' + euros(r.stripe_en_attente_cents) + ' en attente chez Stripe' : '')
+      + ' (frais Stripe et remboursements déjà déduits).');
+    lignes.push('Réservé aux créateurs : − ' + euros(r.createurs_programmes_cents + r.createurs_non_relies_cents)
+      + (r.createurs_non_relies_cents ? ' (dont ' + euros(r.createurs_non_relies_cents) + ' pour des créateurs pas encore reliés à Stripe)' : '') + '.');
+    lignes.push('Ta part : ' + euros(r.a_toi_cents)
+      + (r.a_toi_cents > r.retirable_cents ? ' — ' + euros(r.a_toi_cents - r.retirable_cents) + ' seront retirables quand Stripe les aura libérés.' : '.'));
+    if (r.a_toi_cents < 0) lignes.push('⚠️ Le solde ne couvre pas ce qui est dû aux créateurs : ne retire rien.');
+    if (r.remboursees_en_partie) lignes.push('⚠️ ' + r.remboursees_en_partie + ' commande(s) remboursée(s) en partie à régler : leur part créateur est gardée de côté en entier.');
+    lignes.push('Pour retirer : Stripe → Balances → Pay out, ce montant au maximum.');
+    det.innerHTML = lignes.map(esc).join('<br>');
+  }
+
   // Cagnotte livraison : meme chiffre quel que soit le mois affiche.
   function afficherCagnotte() {
     const c = finData && finData.cagnotte_livraison;
@@ -2247,6 +2286,7 @@
     document.getElementById('fin-net').textContent = fraisConnus
       ? euros(m.toi_cents + solde - m.frais_cents) : euros(m.toi_cents + solde);
 
+    afficherRetrait();
     afficherCagnotte();
 
     document.getElementById('fin-titre-marques').textContent = 'Par marque — ' + m.nom;

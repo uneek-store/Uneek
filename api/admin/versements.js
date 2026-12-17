@@ -109,6 +109,77 @@ async function fraisParEmpreinte(empreintes) {
   return frais;
 }
 
+// CE QUE TU PEUX RETIRER (17 decembre 2026)
+// Le solde Stripe melange ton argent et celui des createurs. On part du
+// solde REEL (disponible + en attente chez Stripe, frais et remboursements
+// deja deduits par Stripe) et on retire tout ce qui revient encore aux
+// createurs :
+//   1. les versements programmes (pending_transfers « pending ») ;
+//   2. les parts pas encore programmees, parce que le createur n'a pas
+//      encore relie Stripe : part sur les articles + forfait colis.
+// Une commande remboursee en entier ne doit plus rien a personne. Une
+// commande remboursee en partie (non reglee) est gardee de cote en entier,
+// par prudence, et signalee.
+// Ce qui reste est a toi. Tu peux en retirer tout de suite la partie deja
+// disponible chez Stripe. Un retrait fait baisser le solde Stripe : le
+// chiffre se met a jour tout seul.
+async function calculerRetrait() {
+  if (!process.env.STRIPE_SECRET_KEY) return null;
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const solde = await stripe.balance.retrieve();
+  const somme = (liste) => (liste || []).filter((x) => x.currency === "eur")
+    .reduce((s, x) => s + (x.amount || 0), 0);
+  const disponible = somme(solde.available);
+  const enAttente = somme(solde.pending);
+
+  const [{ data: commandes, error: e1 }, { data: parts, error: e2 }, { data: comptes, error: e3 }] = await Promise.all([
+    supabaseAdmin.from("orders").select("id, status, payment_status")
+      .in("payment_status", ["paid", "partially_refunded"]),
+    supabaseAdmin.from("pending_transfers").select("order_id, creator_id, amount, status"),
+    supabaseAdmin.from("creator_accounts").select("id, brand_id"),
+  ]);
+  if (e1 || e2 || e3) throw new Error("retrait : " + (e1 || e2 || e3).message);
+  const actives = (commandes || []).filter((c) => c.status !== "cancelled");
+  const etat = new Map(actives.map((c) => [c.id, c.payment_status]));
+  const ids = actives.map((c) => c.id);
+
+  let lignes = [];
+  if (ids.length) {
+    const { data, error } = await supabaseAdmin.from("order_items")
+      .select("order_id, brand_id, creator_payout, shipping_payout").in("order_id", ids);
+    if (error) throw new Error("retrait, lignes : " + error.message);
+    lignes = data || [];
+  }
+  const marqueDu = new Map((comptes || []).map((c) => [c.id, c.brand_id]));
+
+  // 1. Versements programmes, pas encore partis (commandes encore dues).
+  let programmes = 0;
+  const suivis = new Set();
+  for (const t of parts || []) {
+    suivis.add(t.order_id + "|" + marqueDu.get(t.creator_id));
+    if (t.status === "pending" && etat.has(t.order_id)) programmes += Math.max(0, t.amount || 0);
+  }
+
+  // 2. Parts dues mais pas encore programmees (createur pas relie a Stripe).
+  let nonRelies = 0;
+  for (const l of lignes) {
+    if (!l.brand_id || suivis.has(l.order_id + "|" + l.brand_id)) continue;
+    nonRelies += cents(l.creator_payout) + cents(l.shipping_payout);
+  }
+
+  const aGarder = programmes + nonRelies;
+  const aToi = disponible + enAttente - aGarder;
+  return {
+    stripe_disponible_cents: disponible,
+    stripe_en_attente_cents: enAttente,
+    createurs_programmes_cents: programmes,
+    createurs_non_relies_cents: nonRelies,
+    a_toi_cents: aToi,
+    retirable_cents: Math.max(0, Math.min(disponible, aToi)),
+    remboursees_en_partie: actives.filter((c) => c.payment_status === "partially_refunded").length,
+  };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
@@ -381,7 +452,16 @@ export default async function handler(req, res) {
       };
     });
 
+    // Jamais bloquant : sans Stripe, le reste de l'onglet s'affiche quand meme.
+    let retrait = null;
+    try {
+      retrait = await calculerRetrait();
+    } catch (err) {
+      console.warn("[versements] retrait indisponible :", err && err.message);
+    }
+
     return res.status(200).json({
+      retrait,
       mois: serie,
       total_commission_cents: serie.reduce((s, m) => s + m.toi_cents, 0),
       exigible_cents,
