@@ -168,22 +168,31 @@ export default async function handler(req, res) {
       // contourne en dix secondes.
       // Place APRES le controle de la marque : un article d'une autre
       // marque est refuse (403) avant meme de regarder le numero.
-      const numero = normaliserNumero(req.body.tracking_number);
-      const transporteur = String(req.body.tracking_carrier || "").trim();
-      if (!numero) {
-        return res.status(400).json({ error: "Numéro de suivi manquant ou invalide (6 à 40 lettres ou chiffres)" });
+      // 17 DECEMBRE 2026 : le numero de suivi devient RECOMMANDE, plus
+      // obligatoire (decision d'Axel). Sans numero, le colis est marque
+      // expedie et le client est prevenu qu'il ne pourra pas le suivre en
+      // ligne. Un numero DONNE doit toujours etre valide, et un transporteur
+      // donne doit etre connu.
+      const brutNumero = String(req.body.tracking_number == null ? "" : req.body.tracking_number).trim();
+      const numero = brutNumero ? normaliserNumero(brutNumero) : null;
+      let transporteur = String(req.body.tracking_carrier || "").trim();
+      if (brutNumero && !numero) {
+        return res.status(400).json({ error: "Numéro de suivi invalide (6 à 40 lettres ou chiffres). Laisse le champ vide si tu ne l'as pas." });
       }
-      if (!Object.prototype.hasOwnProperty.call(TRANSPORTEURS, transporteur)) {
-        return res.status(400).json({ error: "Choisis le transporteur" });
+      if (transporteur && !Object.prototype.hasOwnProperty.call(TRANSPORTEURS, transporteur)) {
+        return res.status(400).json({ error: "Transporteur inconnu" });
       }
+      if (numero && !transporteur) transporteur = "autre";
 
       // Un numero ne sert qu'a UN colis : celui de cette commande, pour
       // cette marque. Reutiliser le numero d'un autre colis, c'est annoncer
       // au client un envoi qui n'est pas le sien.
-      const { data: dejaPris, error: errDoublon } = await supabaseAdmin
-        .from("order_items")
-        .select("id, order_id, brand_id")
-        .eq("tracking_number", numero);
+      const { data: dejaPris, error: errDoublon } = numero
+        ? await supabaseAdmin
+          .from("order_items")
+          .select("id, order_id, brand_id")
+          .eq("tracking_number", numero)
+        : { data: [], error: null };
       if (errDoublon) {
         console.error("Error checking tracking number:", errDoublon);
         return res.status(500).json({ error: "Erreur serveur" });
@@ -221,7 +230,7 @@ export default async function handler(req, res) {
       const expedition = {
         fulfillment_status: "shipped",
         tracking_number: numero,
-        tracking_carrier: transporteur,
+        tracking_carrier: transporteur || null,
         shipped_at: new Date().toISOString(),
       };
       // Une mise a jour par ligne : quelques lignes au plus, et chaque
@@ -272,7 +281,8 @@ export default async function handler(req, res) {
               commande,
               lignes.map((l) => (nomMarque ? { ...l, brand_name: nomMarque } : l)),
               nomMarque,
-              { numero, transporteur: nomTransporteur(transporteur), lien: lienSuivi(numero) });
+              // « Autre » n'apprend rien au client : on ne l'affiche pas.
+              { numero, transporteur: transporteur === "autre" ? "" : nomTransporteur(transporteur), lien: lienSuivi(numero) });
           } else {
             console.warn("[email] pas d'adresse client pour la commande", ligne.order_id);
           }
@@ -285,7 +295,7 @@ export default async function handler(req, res) {
         success: true,
         message: "Marqué comme expédié",
         tracking_number: numero,
-        tracking_carrier: transporteur,
+        tracking_carrier: transporteur || null,
         items: idsColis,
       });
     }

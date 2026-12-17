@@ -3,7 +3,7 @@
 // POST → approuver ou rejeter une modification
 
 import { supabaseAdmin } from "../lib/supabase.js";
-import { controlerAcces } from "../lib/session.js";
+import { controlerAcces, lireJeton, jetonDeLaRequete } from "../lib/session.js";
 import { reponseValidation } from "../lib/email.js";
 
 // Vrai si "ordre" est une selection rangee de n photos : au moins une,
@@ -132,6 +132,39 @@ export default async function handler(req, res) {
     if (req.method === "POST") {
       const { edit_id, action, admin_note, commission_percent, product_id, image_order,
         image_replacements, image_additions, image_color_set } = req.body;
+
+      // --- CHANGER LE PRIX D'UN PRODUIT (17 decembre 2026) ---
+      // Axel corrige un prix (ex. plus cher sur UNEEK que sur la boutique de
+      // la marque, accord pris avec le createur). C'est de l'argent : on
+      // exige un VRAI jeton admin, quel que soit le mode d'observation de
+      // controlerAcces. Le prix paye est toujours relu en base au paiement.
+      if (action === "prix") {
+        const lu = lireJeton(jetonDeLaRequete(req));
+        if (!lu.ok || !lu.session || !lu.session.admin) {
+          return res.status(401).json({ error: "Réservé à l'admin" });
+        }
+        if (!product_id) return res.status(400).json({ error: "product_id requis" });
+        const brut = String(req.body.price == null ? "" : req.body.price).replace(",", ".").trim();
+        if (!/^\d{1,5}(\.\d{1,2})?$/.test(brut)) {
+          return res.status(400).json({ error: "Prix invalide (ex. 45 ou 34.99)" });
+        }
+        const prix = Math.round(parseFloat(brut) * 100) / 100;
+        if (!(prix >= 1 && prix <= 10000)) {
+          return res.status(400).json({ error: "Prix hors limites (1 à 10 000 €)" });
+        }
+        const { data: avantPrix, error: errLecture } = await supabaseAdmin
+          .from("products").select("id, name, price").eq("id", product_id).maybeSingle();
+        if (errLecture) return res.status(500).json({ error: "Erreur serveur" });
+        if (!avantPrix) return res.status(404).json({ error: "Produit introuvable" });
+        const { error: errPrix } = await supabaseAdmin
+          .from("products").update({ price: prix }).eq("id", product_id);
+        if (errPrix) {
+          console.error("Error updating price:", errPrix);
+          return res.status(500).json({ error: "Erreur mise à jour" });
+        }
+        console.log("[admin] prix", avantPrix.name, ":", avantPrix.price, "->", prix);
+        return res.status(200).json({ success: true, price: prix, avant: avantPrix.price });
+      }
 
       // --- PUBLIER / DEPUBLIER UN PRODUIT ---
       if (action === "publish" || action === "unpublish") {

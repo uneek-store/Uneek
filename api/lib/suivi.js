@@ -1,8 +1,8 @@
 // Numero de suivi des colis — une seule reference pour l'API et les e-mails.
 //
-// Le createur envoie lui-meme, avec son transporteur. Au moment de marquer
-// une commande "expediee", il DOIT donner le transporteur et le numero de
-// suivi : sans eux, UNEEK ne peut ni verifier l'envoi ni prevenir le client.
+// Le createur envoie lui-meme, avec son transporteur. Depuis le 17 decembre
+// 2026 (decision d'Axel), le numero de suivi est RECOMMANDE, plus obligatoire :
+// certains createurs (envois depuis la Chine...) ne l'ont pas toujours.
 
 // Transporteurs proposes dans le panneau createur. "autre" reste possible :
 // un createur en Allemagne ou en Espagne peut utiliser un transporteur local.
@@ -40,7 +40,10 @@ export function normaliserNumero(brut) {
 // Lien de suivi universel : 17TRACK reconnait le transporteur a partir du
 // numero. Les liens propres a chaque transporteur demandent souvent aussi le
 // code postal du destinataire, qu'on ne veut pas mettre dans une adresse web.
+// 17 decembre 2026 : l'adresse sans langue (t.17track.net/#nums=...) ne
+// trouvait plus le colis chez certains clients (transporteur « Autre », colis
+// venant de Chine). Format actuel de 17TRACK : avec la langue avant le #.
 export function lienSuivi(numero) {
   if (!numero) return "";
-  return "https://t.17track.net/#nums=" + encodeURIComponent(numero);
+  return "https://t.17track.net/fr#nums=" + encodeURIComponent(numero);
 }

@@ -477,7 +477,9 @@
     <div id="sec-products" class="section">
       <div class="page-title">Produits</div>
       <div class="page-sub">Tous les produits, publi&eacute;s ou non</div>
-      <div id="unpublishedWarn" style="display:none;background:var(--red-bg);color:var(--red);border:1px solid var(--red);border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:16px"></div>
+      <!-- 17 decembre 2026 : plus de bandeau rouge. Une ligne discrete,
+           cliquable : n'affiche que les produits non publies (et retour). -->
+      <div id="unpublishedWarn" style="display:none;font-size:13px;margin-bottom:12px"></div>
       <div class="card">
         <div class="table-wrap">
           <table>
@@ -802,7 +804,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-08-fond-gris-clair';
+  const APP_VERSION = '2026-12-17-prix-non-publies';
 
   async function checkAppVersion() {
     try {
@@ -2317,16 +2319,52 @@
         const nbPhotos = PRODUITS_PHOTOS[p.id].photos.length;
         const vignette = nbPhotos ? '<img src="' + esc(PRODUITS_PHOTOS[p.id].photos[0]) + '" alt="" style="width:30px;height:40px;object-fit:cover;border-radius:4px;vertical-align:middle;margin-right:8px;border:1px solid var(--gray-200)">' : '';
         const boutonPhotos = '<button type="button" onclick="ouvrirPhotosProduit(\'' + escJs(p.id) + '\')" style="margin-left:6px;padding:6px 10px;font-size:12px;border:1px solid var(--gray-200);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;white-space:nowrap">Modifier les photos</button>';
-        html += '<tr' + (published ? '' : ' style="opacity:0.75"') + '><td class="bold">' + vignette + esc(p.name) + '</td><td class="sec">' + (p.brand_name || p.brands?.name || '') + '</td><td>€' + p.price + '</td><td>' + (p.commission_percent || 15) + '%</td><td>' + stock + '</td><td>' + badge + '</td><td style="white-space:nowrap">' + action + boutonPhotos + '</td></tr>';
+        const boutonPrix = ' <button type="button" title="Changer le prix" onclick="changerPrix(\'' + escJs(p.id) + '\', \'' + escJs(p.name || '') + '\', \'' + escJs(String(p.price)) + '\')" style="margin-left:4px;padding:2px 7px;font-size:11px;border:1px solid var(--gray-200);border-radius:6px;background:#fff;cursor:pointer;font-family:inherit">Modifier</button>';
+        html += '<tr data-publie="' + (published ? '1' : '0') + '"' + (published ? (FILTRE_NON_PUBLIES ? ' style="display:none"' : '') : ' style="opacity:0.75"') + '><td class="bold">' + vignette + esc(p.name) + '</td><td class="sec">' + (p.brand_name || p.brands?.name || '') + '</td><td style="white-space:nowrap">€' + esc(String(p.price)) + boutonPrix + '</td><td>' + (p.commission_percent || 15) + '%</td><td>' + stock + '</td><td>' + badge + '</td><td style="white-space:nowrap">' + action + boutonPhotos + '</td></tr>';
       });
       document.getElementById('products-table').innerHTML = html || '<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--gray-400)">Aucun produit</td></tr>';
       const warn = document.getElementById('unpublishedWarn');
+      if (!unpublished) FILTRE_NON_PUBLIES = false;
       if (warn) {
         warn.style.display = unpublished > 0 ? 'block' : 'none';
-        warn.textContent = unpublished + ' produit' + (unpublished > 1 ? 's' : '') + ' non publié' + (unpublished > 1 ? 's' : '') + ' — invisible' + (unpublished > 1 ? 's' : '') + ' sur le site tant que tu ne l' + (unpublished > 1 ? 'es' : 'e') + ' publies pas.';
+        const libelle = unpublished + ' produit' + (unpublished > 1 ? 's' : '') + ' non publié' + (unpublished > 1 ? 's' : '');
+        warn.innerHTML = FILTRE_NON_PUBLIES
+          ? '<span style="color:var(--gray-500)">Seulement les ' + esc(libelle) + ' · </span><a href="#" onclick="basculerNonPublies();return false" style="color:inherit;text-decoration:underline">Tout afficher</a>'
+          : '<a href="#" onclick="basculerNonPublies();return false" style="color:var(--gray-600);text-decoration:underline">' + esc(libelle) + '</a>';
       }
     } catch (err) {
       console.error('Error loading products:', err);
+    }
+  }
+
+  // Filtre « non publies » (17 decembre 2026) : un clic sur la ligne
+  // « N produits non publies » n'affiche qu'eux ; un second clic, tout.
+  let FILTRE_NON_PUBLIES = false;
+  function basculerNonPublies() {
+    FILTRE_NON_PUBLIES = !FILTRE_NON_PUBLIES;
+    loadProducts();
+  }
+
+  // Changer le prix d'un produit (17 decembre 2026). Une petite fenetre du
+  // navigateur suffit : c'est rare, et le serveur controle tout.
+  async function changerPrix(id, nom, actuel) {
+    const saisie = window.prompt('Nouveau prix pour « ' + nom + ' » (actuel : ' + actuel + ' €)', actuel);
+    if (saisie === null) return;
+    const v = String(saisie).replace(',', '.').trim();
+    if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) { showToast('Prix invalide (ex. 45 ou 34.99)', 'red'); return; }
+    if (v === String(actuel)) return;
+    try {
+      const res = await fetch(API_BASE + '/admin/pending', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+        body: JSON.stringify({ product_id: id, action: 'prix', price: v })
+      });
+      const d = await res.json().catch(function () { return {}; });
+      if (!res.ok || !d.success) throw new Error(d.error || ('HTTP ' + res.status));
+      showToast('✓ Prix de « ' + nom + ' » : ' + d.avant + ' € → ' + d.price + ' €', 'green');
+      loadProducts();
+    } catch (e) {
+      showToast('Prix non changé : ' + e.message, 'red');
     }
   }
 

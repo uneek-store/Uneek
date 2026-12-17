@@ -529,8 +529,15 @@ export async function commandeExpediee(order, articles, nomMarque, suivi) {
               + 'color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-size:14px">'
               + t("e_suivre", lg) + '</a>'
             : null,
+          // L'adresse en clair sous le bouton : si le bouton ne s'ouvre pas
+          // dans une messagerie, le client peut la copier.
+          suivi.lien
+            ? '<span style="font-size:12px;color:#888;word-break:break-all">' + esc(suivi.lien) + '</span>'
+            : null,
         ])
-      : '')
+      // Pas de numero (17 decembre 2026) : on le dit simplement, sans
+      // inquieter le client.
+      : bloqueInfo(t("e_suivi", lg), [t("e_sans_suivi", lg)]))
     + bloqueInfo(t("bloc_livraison", lg), [
         esc(order.customer_name),
         esc(order.shipping_address),

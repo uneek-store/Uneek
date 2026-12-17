@@ -1262,15 +1262,18 @@
   </div>
 </div>
 
-<!-- NUMERO DE SUIVI (30 septembre 2026) : obligatoire pour marquer un colis expedie -->
+<!-- NUMERO DE SUIVI (30 septembre 2026) ; RECOMMANDE et non plus obligatoire depuis le 17 decembre 2026 -->
 <div class="modal-bg" id="shipModal">
   <div class="modal">
     <h3>Colis expédié</h3>
     <p class="modal-note" id="shipResume" style="margin-top:-6px"></p>
 
-    <label for="ship-carrier">Transporteur</label>
+    <p class="modal-note" style="margin:0 0 6px;color:var(--black,#0A0A0A);font-weight:500">Recommandé : indique le numéro de suivi, pour que le client puisse suivre son colis.</p>
+    <p class="modal-note" style="margin:0 0 4px;color:var(--red)">Ne clique sur « Confirmer l'envoi » que si le colis est vraiment parti.</p>
+
+    <label for="ship-carrier">Transporteur <span style="text-transform:none;letter-spacing:0;color:var(--gray-400)">(recommandé)</span></label>
     <select id="ship-carrier">
-      <option value="">Choisis…</option>
+      <option value="">Choisis… (facultatif)</option>
       <option value="mondial_relay">Mondial Relay</option>
       <option value="bpost">bpost</option>
       <option value="postnl">PostNL</option>
@@ -1286,9 +1289,9 @@
       <option value="autre">Autre</option>
     </select>
 
-    <label for="ship-number">Numéro de suivi</label>
+    <label for="ship-number">Numéro de suivi <span style="text-transform:none;letter-spacing:0;color:var(--gray-400)">(recommandé)</span></label>
     <input id="ship-number" autocomplete="off" spellcheck="false" placeholder="ex : 3SABCD0123456" />
-    <p class="modal-note" style="margin-top:8px">Tu le trouves sur le reçu du dépôt ou dans l'appli du transporteur. Le client le reçoit par e-mail pour suivre son colis.</p>
+    <p class="modal-note" style="margin-top:8px">Tu le trouves sur le reçu du dépôt ou dans l'appli du transporteur. Le client le reçoit par e-mail pour suivre son colis. Pas de numéro ? Laisse vide : le client sera prévenu que son colis est bien parti.</p>
     <p class="modal-note" style="margin-top:6px">Tous les articles de cette commande pour ta marque partent dans ce colis.</p>
     <p class="modal-note" id="shipErreur" style="margin-top:8px;color:var(--red)" hidden></p>
 
@@ -1315,7 +1318,7 @@
   // Cette page peut rester ouverte pendant qu'une nouvelle version est deployee :
   // le navigateur continue alors d'executer l'ancien code, sans rien signaler.
   // On compare la version du fichier en ligne a celle chargee ici.
-  const APP_VERSION = '2026-12-09-pays-banque-stripe';
+  const APP_VERSION = '2026-12-17-suivi-recommande';
 
   async function checkAppVersion() {
     try {
@@ -4216,10 +4219,11 @@
     if (!ENVOI_EN_COURS) return;
     const transporteur = document.getElementById('ship-carrier').value;
     const numero = (document.getElementById('ship-number').value || '').trim();
-    if (!transporteur) { erreurEnvoi('Choisis le transporteur'); return; }
+    // 17 decembre 2026 : numero et transporteur RECOMMANDES, plus obligatoires.
+    // Un numero tape doit quand meme etre valide.
     const compact = numero.replace(/[\s\-]+/g, '');
-    if (!/^[A-Za-z0-9]{6,40}$/.test(compact)) {
-      erreurEnvoi('Numéro de suivi manquant ou invalide (6 à 40 lettres ou chiffres)');
+    if (numero && !/^[A-Za-z0-9]{6,40}$/.test(compact)) {
+      erreurEnvoi('Numéro de suivi invalide (6 à 40 lettres ou chiffres). Laisse le champ vide si tu ne l\'as pas.');
       return;
     }
     // Pendant l'envoi le bouton tourne : l'API previent aussi le client par
